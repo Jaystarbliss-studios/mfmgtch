@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global platform metadata, hero content, contact details, and optional announcement notice.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "heroHeadline": { "type": "string", "maxLength": 180 },
+        "heroSubheadline": { "type": "string", "maxLength": 400 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "headquartersAddress": { "type": "string", "maxLength": 300 },
+        "youtubeChannelId": { "type": "string", "maxLength": 64 },
+        "announcementActive": { "type": "boolean" },
+        "announcementTitle": { "type": "string", "maxLength": 160 },
+        "announcementBody": { "type": "string", "maxLength": 500 },
+        "announcementUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["siteName", "tagline", "updatedAt"]
+    },
+    "LeadershipProfile": {
+      "title": "LeadershipProfile",
+      "description": "Verified leadership profile of MFM Guitar Choir.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "roleTitle": { "type": "string", "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 2000 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "cloudinaryPublicId": { "type": "string", "maxLength": 240 },
+        "displayOrder": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "roleTitle", "bio", "status", "updatedAt"]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Chronological historical milestone or award entry.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "enum": ["founding", "anniversary", "award", "programme", "international", "development"] },
+        "sourceAttribution": { "type": "string", "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["year", "title", "summary", "category", "status", "updatedAt"]
+    },
+    "GlobalReachEntry": {
+      "title": "GlobalReachEntry",
+      "description": "Verified international performance, branch, or outreach location.",
+      "type": "object",
+      "properties": {
+        "country": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "presenceType": { "type": "string", "enum": ["performance", "branch", "outreach"] },
+        "yearLabel": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "verificationNote": { "type": "string", "maxLength": 300 },
+        "mapX": { "type": "number" },
+        "mapY": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["country", "presenceType", "summary", "status", "updatedAt"]
+    },
+    "MusicRelease": {
+      "title": "MusicRelease",
+      "description": "Album, EP, single, live release, or medley in the GTCH discography.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "releaseType": { "type": "string", "enum": ["Album", "EP", "Single", "Live Release", "Instrumental", "Feature Track", "Medley"] },
+        "year": { "type": "number" },
+        "yearLabel": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "artworkUrl": { "type": "string", "maxLength": 500 },
+        "spotifyUrl": { "type": "string", "maxLength": 500 },
+        "appleMusicUrl": { "type": "string", "maxLength": 500 },
+        "audiomackUrl": { "type": "string", "maxLength": 500 },
+        "soundcloudUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "displayOrder": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "releaseType", "year", "status", "updatedAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "Individual song record in the MFM Guitar Choir music archive.",
+      "type": "object",
+      "properties": {
+        "releaseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "album": { "type": "string", "maxLength": 180 },
+        "year": { "type": "number" },
+        "yearLabel": { "type": "string", "maxLength": 32 },
+        "trackNumber": { "type": "number" },
+        "trackType": { "type": "string", "maxLength": 64 },
+        "features": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "platforms": { "type": "array" },
+        "spotifyUrl": { "type": "string", "maxLength": 500 },
+        "appleMusicUrl": { "type": "string", "maxLength": 500 },
+        "audiomackUrl": { "type": "string", "maxLength": 500 },
+        "soundcloudUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "yearLabel", "trackType", "status", "updatedAt"]
+    },
+    "VideoItem": {
+      "title": "VideoItem",
+      "description": "Curated YouTube video entry for the Watch GTCH library and New Song Challenge archive.",
+      "type": "object",
+      "properties": {
+        "youtubeId": { "type": "string", "maxLength": 32 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "programme": { "type": "string", "maxLength": 120 },
+        "round": { "type": "string", "maxLength": 80 },
+        "year": { "type": "number" },
+        "originChannel": { "type": "string", "maxLength": 160 },
+        "isExternalMfmChannel": { "type": "boolean" },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "category", "year", "originChannel", "status", "updatedAt"]
+    },
+    "EventItem": {
+      "title": "EventItem",
+      "description": "GTCH event or scheduled programme occurrence.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "programmeSlug": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "venue": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "posterUrl": { "type": "string", "maxLength": 500 },
+        "registrationUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "eventState": { "type": "string", "enum": ["upcoming", "ongoing", "completed", "archived"] },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "startDate", "venue", "description", "status", "updatedAt"]
+    },
+    "ProgrammeItem": {
+      "title": "ProgrammeItem",
+      "description": "Recurring GTCH ministry initiative such as National Guitar Training or New Song Challenge.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "cadence": { "type": "string", "maxLength": 100 },
+        "overview": { "type": "string", "maxLength": 2500 },
+        "highlights": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["slug", "title", "overview", "status", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Editorial article, news update, or testimony report.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["testimonies", "events", "music", "worship", "announcements"] },
+        "excerpt": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 12000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "publishDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "category", "excerpt", "content", "publishDate", "status", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Photographic archive item with year, event, programme, and Cloudinary metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "cloudinaryPublicId": { "type": "string", "maxLength": 240 },
+        "year": { "type": "number" },
+        "dateTaken": { "type": "string", "maxLength": 40 },
+        "eventTitle": { "type": "string", "maxLength": 160 },
+        "programme": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "imageUrl", "year", "category", "status", "updatedAt"]
+    },
+    "Testimony": {
+      "title": "Testimony",
+      "description": "Approved ministry testimony with consent verification.",
+      "type": "object",
+      "properties": {
+        "authorName": { "type": "string", "maxLength": 120 },
+        "roleOrRegion": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 2500 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "consentConfirmed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["authorName", "title", "body", "consentConfirmed", "status", "updatedAt"]
+    },
+    "Guideline": {
+      "title": "Guideline",
+      "description": "Approved Do's and Don'ts governing MFM Guitar Choir members.",
+      "type": "object",
+      "properties": {
+        "ruleType": { "type": "string", "enum": ["do", "dont"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "displayOrder": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ruleType", "title", "detail", "status", "updatedAt"]
+    },
+    "SocialLink": {
+      "title": "SocialLink",
+      "description": "Verified official social media or streaming platform link.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "maxLength": 80 },
+        "handle": { "type": "string", "maxLength": 120 },
+        "url": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["social", "streaming"] },
+        "displayOrder": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["platform", "url", "category", "status", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Cloudinary or repository media record managed via CMS.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "publicId": { "type": "string", "maxLength": 240 },
+        "secureUrl": { "type": "string", "maxLength": 500 },
+        "folder": { "type": "string", "maxLength": 120 },
+        "accessMode": { "type": "string", "enum": ["public", "authenticated"] },
+        "uploadedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["title", "secureUrl", "accessMode", "createdAt"]
+    },
+    "StaffRole": {
+      "title": "StaffRole",
+      "description": "Authorised staff role assignment for CMS and registration operations.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "central_management", "regional_leader", "group_leader", "registration_officer", "hostel_officer"] },
+        "assignedRegion": { "type": "string", "maxLength": 64 },
+        "assignedGroup": { "type": "string", "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["email", "role", "active", "updatedAt"]
+    },
+    "ParticipantProfile": {
+      "title": "ParticipantProfile",
+      "description": "Private digital identity profile for a GTCH programme participant.",
+      "type": "object",
+      "properties": {
+        "profileId": { "type": "string", "maxLength": 40, "pattern": "^GTCH-[0-9]{4}-[A-Z0-9]{4,8}$" },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Junior", "Teen", "Youth", "Adult", "Leader", "Instrumentalist"] },
+        "ageBandOrDob": { "type": "string", "maxLength": 32 },
+        "regionNumber": { "type": "string", "maxLength": 40 },
+        "groupAssignment": { "type": "string", "maxLength": 80 },
+        "hostelAssignment": { "type": "string", "maxLength": 80 },
+        "passportPhotoUrl": { "type": "string", "maxLength": 500 },
+        "passportCloudinaryPublicId": { "type": "string", "maxLength": 240 },
+        "guardianConsentRecorded": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["profileId", "fullName", "category", "regionNumber", "active", "updatedAt"]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "Per-event registration linking an existing participant profile to a retreat or programme.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 40 },
+        "participantName": { "type": "string", "maxLength": 140 },
+        "eventId": { "type": "string", "maxLength": 120 },
+        "eventTitle": { "type": "string", "maxLength": 180 },
+        "regionNumber": { "type": "string", "maxLength": 40 },
+        "groupAssignment": { "type": "string", "maxLength": 80 },
+        "hostelAssignment": { "type": "string", "maxLength": 80 },
+        "reviewStatus": { "type": "string", "enum": ["draft", "submitted", "correction_requested", "approved", "rejected"] },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "submittedByEmail": { "type": "string", "maxLength": 160 },
+        "reviewedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["participantId", "eventId", "regionNumber", "reviewStatus", "updatedAt"]
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "description": "On-site check-in, hostel access, or group attendance verification event.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 40 },
+        "participantName": { "type": "string", "maxLength": 140 },
+        "eventId": { "type": "string", "maxLength": 120 },
+        "regionNumber": { "type": "string", "maxLength": 40 },
+        "groupAssignment": { "type": "string", "maxLength": 80 },
+        "checkInType": { "type": "string", "enum": ["central_checkin", "hostel_access", "group_attendance", "regional_attendance"] },
+        "verificationMethod": { "type": "string", "enum": ["dev_biometric_adapter", "vendor_sdk_adapter", "manual_id_fallback"] },
+        "verificationResult": { "type": "string", "enum": ["verified", "flagged", "denied"] },
+        "station": { "type": "string", "maxLength": 120 },
+        "operatorEmail": { "type": "string", "maxLength": 160 },
+        "recordedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["participantId", "eventId", "checkInType", "verificationMethod", "verificationResult", "station", "operatorEmail", "recordedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit record of administrative and registration mutations.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 120 },
+        "collection": { "type": "string", "maxLength": 80 },
+        "documentId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["action", "collection", "actorEmail", "summary", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": { "schema": { "$ref": "#/entities/SiteSettings" }, "description": "Public website settings document" },
+    "/leadership/{leaderId}": { "schema": { "$ref": "#/entities/LeadershipProfile" }, "description": "Verified leadership profiles" },
+    "/milestones/{milestoneId}": { "schema": { "$ref": "#/entities/Milestone" }, "description": "Historical milestones timeline" },
+    "/globalReach/{reachId}": { "schema": { "$ref": "#/entities/GlobalReachEntry" }, "description": "Verified international presence entries" },
+    "/releases/{releaseId}": { "schema": { "$ref": "#/entities/MusicRelease" }, "description": "Albums, EPs, and singles" },
+    "/tracks/{trackId}": { "schema": { "$ref": "#/entities/MusicTrack" }, "description": "Individual discography tracks" },
+    "/videos/{videoId}": { "schema": { "$ref": "#/entities/VideoItem" }, "description": "Curated YouTube videos and New Song Challenge entries" },
+    "/events/{eventId}": { "schema": { "$ref": "#/entities/EventItem" }, "description": "Upcoming, ongoing, and archived events" },
+    "/programmes/{programmeId}": { "schema": { "$ref": "#/entities/ProgrammeItem" }, "description": "Recurring GTCH ministry programmes" },
+    "/blogPosts/{postId}": { "schema": { "$ref": "#/entities/BlogPost" }, "description": "Editorial articles and news" },
+    "/galleryItems/{itemId}": { "schema": { "$ref": "#/entities/GalleryItem" }, "description": "Photographic gallery archive" },
+    "/testimonies/{testimonyId}": { "schema": { "$ref": "#/entities/Testimony" }, "description": "Consent-verified testimonies" },
+    "/guidelines/{guidelineId}": { "schema": { "$ref": "#/entities/Guideline" }, "description": "Approved GTCH Do's and Don'ts" },
+    "/socialLinks/{linkId}": { "schema": { "$ref": "#/entities/SocialLink" }, "description": "Official social and streaming channels" },
+    "/mediaAssets/{assetId}": { "schema": { "$ref": "#/entities/MediaAsset" }, "description": "Managed Cloudinary and repository media metadata" },
+    "/staffRoles/{staffId}": { "schema": { "$ref": "#/entities/StaffRole" }, "description": "Role-based access control records" },
+    "/participants/{participantId}": { "schema": { "$ref": "#/entities/ParticipantProfile" }, "description": "Private participant identity records" },
+    "/eventRegistrations/{registrationId}": { "schema": { "$ref": "#/entities/EventRegistration" }, "description": "Per-event participant registration instances" },
+    "/attendanceLogs/{logId}": { "schema": { "$ref": "#/entities/AttendanceLog" }, "description": "On-site check-in, hostel, and group attendance logs" },
+    "/auditLogs/{auditId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable administrative audit logs" }
+  }
+}

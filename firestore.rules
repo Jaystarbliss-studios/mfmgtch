@@ -1,0 +1,697 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and validation primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedAuth() {
+      return request.auth != null &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedAuth() && (
+        userEmail() == 'johnrufai242@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/staffRoles/$(userEmail())) &&
+          get(/databases/$(database)/documents/staffRoles/$(userEmail())).data.active == true &&
+          get(/databases/$(database)/documents/staffRoles/$(userEmail())).data.role == 'super_admin'
+        )
+      );
+    }
+
+    function hasStaffDoc() {
+      return isVerifiedAuth() &&
+        exists(/databases/$(database)/documents/staffRoles/$(userEmail())) &&
+        get(/databases/$(database)/documents/staffRoles/$(userEmail())).data.active == true;
+    }
+
+    function staffData() {
+      return get(/databases/$(database)/documents/staffRoles/$(userEmail())).data;
+    }
+
+    function isCentralAdmin() {
+      return isSuperAdmin() || (hasStaffDoc() && staffData().role == 'central_management');
+    }
+
+    function isRegionalLeader() {
+      return hasStaffDoc() && staffData().role == 'regional_leader';
+    }
+
+    function isGroupLeader() {
+      return hasStaffDoc() && staffData().role == 'group_leader';
+    }
+
+    function isRegistrationOfficer() {
+      return hasStaffDoc() && staffData().role == 'registration_officer';
+    }
+
+    function isHostelOfficer() {
+      return hasStaffDoc() && staffData().role == 'hostel_officer';
+    }
+
+    function isAnyStaff() {
+      return isSuperAdmin() || hasStaffDoc();
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || data[key] is number;
+    }
+
+    function isValidContentStatus(val) {
+      return val is string && val in ['draft', 'published', 'archived'];
+    }
+
+    // Validation Blueprints
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['siteName', 'tagline', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'siteName', 'tagline', 'heroHeadline', 'heroSubheadline',
+          'contactEmail', 'headquartersAddress', 'youtubeChannelId',
+          'announcementActive', 'announcementTitle', 'announcementBody',
+          'announcementUrl', 'updatedAt'
+        ]) &&
+        isValidString(data.siteName, 120) &&
+        isValidString(data.tagline, 240) &&
+        isOptionalString(data, 'heroHeadline', 180) &&
+        isOptionalString(data, 'heroSubheadline', 400) &&
+        isOptionalString(data, 'contactEmail', 160) &&
+        isOptionalString(data, 'headquartersAddress', 300) &&
+        isOptionalString(data, 'youtubeChannelId', 64) &&
+        isOptionalBool(data, 'announcementActive') &&
+        isOptionalString(data, 'announcementTitle', 160) &&
+        isOptionalString(data, 'announcementBody', 500) &&
+        isOptionalString(data, 'announcementUrl', 500) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidLeadership(data) {
+      return data.keys().hasAll(['name', 'roleTitle', 'bio', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'roleTitle', 'department', 'bio', 'photoUrl',
+          'cloudinaryPublicId', 'displayOrder', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 120) &&
+        isValidString(data.roleTitle, 160) &&
+        isOptionalString(data, 'department', 160) &&
+        isValidString(data.bio, 2000) &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        isOptionalString(data, 'cloudinaryPublicId', 240) &&
+        isOptionalNumber(data, 'displayOrder') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll(['year', 'title', 'summary', 'category', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'year', 'dateLabel', 'title', 'summary', 'category',
+          'sourceAttribution', 'imageUrl', 'status', 'updatedAt'
+        ]) &&
+        data.year is number && data.year >= 2000 && data.year <= 2100 &&
+        isOptionalString(data, 'dateLabel', 80) &&
+        isValidString(data.title, 180) &&
+        isValidString(data.summary, 1500) &&
+        data.category in ['founding', 'anniversary', 'award', 'programme', 'international', 'development'] &&
+        isOptionalString(data, 'sourceAttribution', 240) &&
+        isOptionalString(data, 'imageUrl', 500) &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidGlobalReach(data) {
+      return data.keys().hasAll(['country', 'presenceType', 'summary', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'country', 'city', 'presenceType', 'yearLabel', 'summary',
+          'verificationNote', 'mapX', 'mapY', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.country, 100) &&
+        isOptionalString(data, 'city', 100) &&
+        data.presenceType in ['performance', 'branch', 'outreach'] &&
+        isOptionalString(data, 'yearLabel', 40) &&
+        isValidString(data.summary, 1000) &&
+        isOptionalString(data, 'verificationNote', 300) &&
+        isOptionalNumber(data, 'mapX') &&
+        isOptionalNumber(data, 'mapY') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidRelease(data) {
+      return data.keys().hasAll(['title', 'releaseType', 'year', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'releaseType', 'year', 'yearLabel', 'description',
+          'artworkUrl', 'spotifyUrl', 'appleMusicUrl', 'audiomackUrl',
+          'soundcloudUrl', 'youtubeUrl', 'displayOrder', 'featured',
+          'status', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 180) &&
+        data.releaseType in ['Album', 'EP', 'Single', 'Live Release', 'Instrumental', 'Feature Track', 'Medley'] &&
+        data.year is number && data.year >= 2006 && data.year <= 2100 &&
+        isOptionalString(data, 'yearLabel', 32) &&
+        isOptionalString(data, 'description', 1500) &&
+        isOptionalString(data, 'artworkUrl', 500) &&
+        isOptionalString(data, 'spotifyUrl', 500) &&
+        isOptionalString(data, 'appleMusicUrl', 500) &&
+        isOptionalString(data, 'audiomackUrl', 500) &&
+        isOptionalString(data, 'soundcloudUrl', 500) &&
+        isOptionalString(data, 'youtubeUrl', 500) &&
+        isOptionalNumber(data, 'displayOrder') &&
+        isOptionalBool(data, 'featured') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidTrack(data) {
+      return data.keys().hasAll(['title', 'yearLabel', 'trackType', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'releaseId', 'title', 'album', 'year', 'yearLabel', 'trackNumber',
+          'trackType', 'features', 'description', 'artworkUrl', 'platforms',
+          'spotifyUrl', 'appleMusicUrl', 'audiomackUrl', 'soundcloudUrl',
+          'youtubeUrl', 'status', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'releaseId', 128) &&
+        isValidString(data.title, 180) &&
+        isOptionalString(data, 'album', 180) &&
+        isOptionalNumber(data, 'year') &&
+        isValidString(data.yearLabel, 32) &&
+        isOptionalNumber(data, 'trackNumber') &&
+        isValidString(data.trackType, 64) &&
+        isOptionalString(data, 'features', 240) &&
+        isOptionalString(data, 'description', 1000) &&
+        isOptionalString(data, 'artworkUrl', 500) &&
+        (!('platforms' in data) || (data.platforms is list && data.platforms.size() <= 10 && (data.platforms.size() == 0 || data.platforms[0] is string))) &&
+        isOptionalString(data, 'spotifyUrl', 500) &&
+        isOptionalString(data, 'appleMusicUrl', 500) &&
+        isOptionalString(data, 'audiomackUrl', 500) &&
+        isOptionalString(data, 'soundcloudUrl', 500) &&
+        isOptionalString(data, 'youtubeUrl', 500) &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll(['title', 'category', 'year', 'originChannel', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'youtubeId', 'youtubeUrl', 'title', 'description', 'category',
+          'programme', 'round', 'year', 'originChannel', 'isExternalMfmChannel',
+          'thumbnailUrl', 'featured', 'status', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'youtubeId', 32) &&
+        isOptionalString(data, 'youtubeUrl', 500) &&
+        isValidString(data.title, 200) &&
+        isOptionalString(data, 'description', 1500) &&
+        isValidString(data.category, 80) &&
+        isOptionalString(data, 'programme', 120) &&
+        isOptionalString(data, 'round', 80) &&
+        data.year is number && data.year >= 2006 && data.year <= 2100 &&
+        isValidString(data.originChannel, 160) &&
+        isOptionalBool(data, 'isExternalMfmChannel') &&
+        isOptionalString(data, 'thumbnailUrl', 500) &&
+        isOptionalBool(data, 'featured') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['title', 'startDate', 'venue', 'description', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'programmeSlug', 'category', 'startDate', 'endDate', 'venue',
+          'description', 'posterUrl', 'registrationUrl', 'youtubeUrl',
+          'eventState', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 180) &&
+        isOptionalString(data, 'programmeSlug', 120) &&
+        isOptionalString(data, 'category', 80) &&
+        isValidString(data.startDate, 40) &&
+        isOptionalString(data, 'endDate', 40) &&
+        isValidString(data.venue, 240) &&
+        isValidString(data.description, 2000) &&
+        isOptionalString(data, 'posterUrl', 500) &&
+        isOptionalString(data, 'registrationUrl', 500) &&
+        isOptionalString(data, 'youtubeUrl', 500) &&
+        (!('eventState' in data) || data.eventState in ['upcoming', 'ongoing', 'completed', 'archived']) &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidProgramme(data) {
+      return data.keys().hasAll(['slug', 'title', 'overview', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'subtitle', 'cadence', 'overview', 'highlights',
+          'imageUrl', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.slug, 120) &&
+        isValidString(data.title, 180) &&
+        isOptionalString(data, 'subtitle', 240) &&
+        isOptionalString(data, 'cadence', 100) &&
+        isValidString(data.overview, 2500) &&
+        (!('highlights' in data) || (data.highlights is list && data.highlights.size() <= 10 && (data.highlights.size() == 0 || data.highlights[0] is string))) &&
+        isOptionalString(data, 'imageUrl', 500) &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['title', 'category', 'excerpt', 'content', 'publishDate', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'category', 'excerpt', 'content', 'imageUrl',
+          'authorName', 'publishDate', 'status', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'slug', 160) &&
+        isValidString(data.title, 200) &&
+        data.category in ['testimonies', 'events', 'music', 'worship', 'announcements'] &&
+        isValidString(data.excerpt, 500) &&
+        isValidString(data.content, 12000) &&
+        isOptionalString(data, 'imageUrl', 500) &&
+        isOptionalString(data, 'authorName', 120) &&
+        isValidString(data.publishDate, 40) &&
+        data.status in ['draft', 'scheduled', 'published', 'archived'] &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['title', 'imageUrl', 'year', 'category', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'caption', 'imageUrl', 'cloudinaryPublicId', 'year',
+          'dateTaken', 'eventTitle', 'programme', 'category', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 180) &&
+        isOptionalString(data, 'caption', 400) &&
+        isValidString(data.imageUrl, 500) &&
+        isOptionalString(data, 'cloudinaryPublicId', 240) &&
+        data.year is number && data.year >= 2006 && data.year <= 2100 &&
+        isOptionalString(data, 'dateTaken', 40) &&
+        isOptionalString(data, 'eventTitle', 160) &&
+        isOptionalString(data, 'programme', 120) &&
+        isValidString(data.category, 80) &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidTestimony(data) {
+      return data.keys().hasAll(['authorName', 'title', 'body', 'consentConfirmed', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'authorName', 'roleOrRegion', 'title', 'body', 'dateLabel',
+          'consentConfirmed', 'status', 'updatedAt'
+        ]) &&
+        isValidString(data.authorName, 120) &&
+        isOptionalString(data, 'roleOrRegion', 120) &&
+        isValidString(data.title, 180) &&
+        isValidString(data.body, 2500) &&
+        isOptionalString(data, 'dateLabel', 40) &&
+        data.consentConfirmed is bool &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidGuideline(data) {
+      return data.keys().hasAll(['ruleType', 'title', 'detail', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['ruleType', 'title', 'detail', 'displayOrder', 'status', 'updatedAt']) &&
+        data.ruleType in ['do', 'dont'] &&
+        isValidString(data.title, 180) &&
+        isValidString(data.detail, 1000) &&
+        isOptionalNumber(data, 'displayOrder') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidSocialLink(data) {
+      return data.keys().hasAll(['platform', 'url', 'category', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['platform', 'handle', 'url', 'category', 'displayOrder', 'status', 'updatedAt']) &&
+        isValidString(data.platform, 80) &&
+        isOptionalString(data, 'handle', 120) &&
+        isValidString(data.url, 500) &&
+        data.category in ['social', 'streaming'] &&
+        isOptionalNumber(data, 'displayOrder') &&
+        isValidContentStatus(data.status) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['title', 'secureUrl', 'accessMode', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'publicId', 'secureUrl', 'folder', 'accessMode', 'uploadedBy', 'createdAt']) &&
+        isValidString(data.title, 180) &&
+        isOptionalString(data, 'publicId', 240) &&
+        isValidString(data.secureUrl, 500) &&
+        isOptionalString(data, 'folder', 120) &&
+        data.accessMode in ['public', 'authenticated'] &&
+        isOptionalString(data, 'uploadedBy', 160) &&
+        isValidString(data.createdAt, 64);
+    }
+
+    function isValidStaffRole(data) {
+      return data.keys().hasAll(['email', 'role', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'assignedRegion', 'assignedGroup', 'active', 'updatedAt']) &&
+        isValidString(data.email, 160) &&
+        isOptionalString(data, 'displayName', 120) &&
+        data.role in ['super_admin', 'central_management', 'regional_leader', 'group_leader', 'registration_officer', 'hostel_officer'] &&
+        isOptionalString(data, 'assignedRegion', 64) &&
+        isOptionalString(data, 'assignedGroup', 64) &&
+        data.active is bool &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll(['profileId', 'fullName', 'category', 'regionNumber', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'profileId', 'fullName', 'category', 'ageBandOrDob', 'regionNumber',
+          'groupAssignment', 'hostelAssignment', 'passportPhotoUrl',
+          'passportCloudinaryPublicId', 'guardianConsentRecorded', 'active',
+          'createdByEmail', 'updatedAt'
+        ]) &&
+        isValidString(data.profileId, 40) &&
+        data.profileId.matches('^GTCH-[0-9]{4}-[A-Z0-9]{4,8}$') &&
+        isValidString(data.fullName, 140) &&
+        data.category in ['Junior', 'Teen', 'Youth', 'Adult', 'Leader', 'Instrumentalist'] &&
+        isOptionalString(data, 'ageBandOrDob', 32) &&
+        isValidString(data.regionNumber, 40) &&
+        isOptionalString(data, 'groupAssignment', 80) &&
+        isOptionalString(data, 'hostelAssignment', 80) &&
+        isOptionalString(data, 'passportPhotoUrl', 500) &&
+        isOptionalString(data, 'passportCloudinaryPublicId', 240) &&
+        isOptionalBool(data, 'guardianConsentRecorded') &&
+        data.active is bool &&
+        isOptionalString(data, 'createdByEmail', 160) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidEventRegistration(data) {
+      return data.keys().hasAll(['participantId', 'eventId', 'regionNumber', 'reviewStatus', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'participantId', 'participantName', 'eventId', 'eventTitle', 'regionNumber',
+          'groupAssignment', 'hostelAssignment', 'reviewStatus', 'reviewNotes',
+          'submittedByEmail', 'reviewedByEmail', 'updatedAt'
+        ]) &&
+        isValidString(data.participantId, 40) &&
+        isOptionalString(data, 'participantName', 140) &&
+        isValidString(data.eventId, 120) &&
+        isOptionalString(data, 'eventTitle', 180) &&
+        isValidString(data.regionNumber, 40) &&
+        isOptionalString(data, 'groupAssignment', 80) &&
+        isOptionalString(data, 'hostelAssignment', 80) &&
+        data.reviewStatus in ['draft', 'submitted', 'correction_requested', 'approved', 'rejected'] &&
+        isOptionalString(data, 'reviewNotes', 500) &&
+        isOptionalString(data, 'submittedByEmail', 160) &&
+        isOptionalString(data, 'reviewedByEmail', 160) &&
+        isValidString(data.updatedAt, 64);
+    }
+
+    function isValidAttendanceLog(data) {
+      return data.keys().hasAll([
+        'participantId', 'eventId', 'checkInType', 'verificationMethod',
+        'verificationResult', 'station', 'operatorEmail', 'recordedAt'
+      ]) &&
+        data.keys().hasOnly([
+          'participantId', 'participantName', 'eventId', 'regionNumber', 'groupAssignment',
+          'checkInType', 'verificationMethod', 'verificationResult', 'station',
+          'operatorEmail', 'recordedAt'
+        ]) &&
+        isValidString(data.participantId, 40) &&
+        isOptionalString(data, 'participantName', 140) &&
+        isValidString(data.eventId, 120) &&
+        isOptionalString(data, 'regionNumber', 40) &&
+        isOptionalString(data, 'groupAssignment', 80) &&
+        data.checkInType in ['central_checkin', 'hostel_access', 'group_attendance', 'regional_attendance'] &&
+        data.verificationMethod in ['dev_biometric_adapter', 'vendor_sdk_adapter', 'manual_id_fallback'] &&
+        data.verificationResult in ['verified', 'flagged', 'denied'] &&
+        isValidString(data.station, 120) &&
+        isValidString(data.operatorEmail, 160) &&
+        isValidString(data.recordedAt, 64);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'collection', 'actorEmail', 'summary', 'timestamp']) &&
+        data.keys().hasOnly(['action', 'collection', 'documentId', 'actorEmail', 'summary', 'timestamp']) &&
+        isValidString(data.action, 120) &&
+        isValidString(data.collection, 80) &&
+        isOptionalString(data, 'documentId', 128) &&
+        isValidString(data.actorEmail, 160) &&
+        isValidString(data.summary, 500) &&
+        isValidString(data.timestamp, 64);
+    }
+
+    // Connection validation probe (read-only non-PII sentinel)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Public CMS collections (published publicly readable, central/super admin write)
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'main' || isCentralAdmin());
+      allow list: if isCentralAdmin();
+      allow create, update: if isValidId(settingId) && isCentralAdmin() && isValidSiteSettings(incoming());
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    match /leadership/{leaderId} {
+      allow get: if isValidId(leaderId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(leaderId) && isCentralAdmin() && isValidLeadership(incoming());
+      allow delete: if isValidId(leaderId) && isCentralAdmin();
+    }
+
+    match /milestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(milestoneId) && isCentralAdmin() && isValidMilestone(incoming());
+      allow delete: if isValidId(milestoneId) && isCentralAdmin();
+    }
+
+    match /globalReach/{reachId} {
+      allow get: if isValidId(reachId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(reachId) && isCentralAdmin() && isValidGlobalReach(incoming());
+      allow delete: if isValidId(reachId) && isCentralAdmin();
+    }
+
+    match /releases/{releaseId} {
+      allow get: if isValidId(releaseId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(releaseId) && isCentralAdmin() && isValidRelease(incoming());
+      allow delete: if isValidId(releaseId) && isCentralAdmin();
+    }
+
+    match /tracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(trackId) && isCentralAdmin() && isValidTrack(incoming());
+      allow delete: if isValidId(trackId) && isCentralAdmin();
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(videoId) && isCentralAdmin() && isValidVideo(incoming());
+      allow delete: if isValidId(videoId) && isCentralAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().status == 'published' || isAnyStaff());
+      allow list: if resource.data.status == 'published' || isAnyStaff();
+      allow create, update: if isValidId(eventId) && isCentralAdmin() && isValidEvent(incoming());
+      allow delete: if isValidId(eventId) && isCentralAdmin();
+    }
+
+    match /programmes/{programmeId} {
+      allow get: if isValidId(programmeId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(programmeId) && isCentralAdmin() && isValidProgramme(incoming());
+      allow delete: if isValidId(programmeId) && isCentralAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(postId) && isCentralAdmin() && isValidBlogPost(incoming());
+      allow delete: if isValidId(postId) && isCentralAdmin();
+    }
+
+    match /galleryItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(itemId) && isCentralAdmin() && isValidGalleryItem(incoming());
+      allow delete: if isValidId(itemId) && isCentralAdmin();
+    }
+
+    match /testimonies/{testimonyId} {
+      allow get: if isValidId(testimonyId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(testimonyId) && isCentralAdmin() && isValidTestimony(incoming());
+      allow delete: if isValidId(testimonyId) && isCentralAdmin();
+    }
+
+    match /guidelines/{guidelineId} {
+      allow get: if isValidId(guidelineId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(guidelineId) && isCentralAdmin() && isValidGuideline(incoming());
+      allow delete: if isValidId(guidelineId) && isCentralAdmin();
+    }
+
+    match /socialLinks/{linkId} {
+      allow get: if isValidId(linkId) && (existing().status == 'published' || isCentralAdmin());
+      allow list: if resource.data.status == 'published' || isCentralAdmin();
+      allow create, update: if isValidId(linkId) && isCentralAdmin() && isValidSocialLink(incoming());
+      allow delete: if isValidId(linkId) && isCentralAdmin();
+    }
+
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId) && isCentralAdmin();
+      allow list: if isCentralAdmin();
+      allow create, update: if isValidId(assetId) && isCentralAdmin() && isValidMediaAsset(incoming());
+      allow delete: if isValidId(assetId) && isSuperAdmin();
+    }
+
+    // RBAC Staff Roles (PII & Privilege Protected)
+    match /staffRoles/{staffId} {
+      allow get: if isVerifiedAuth() && (staffId == userEmail() || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidStaffRole(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // Private Participant Identity Profiles
+    match /participants/{participantId} {
+      allow get: if isValidId(participantId) && (
+        isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && existing().regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && existing().groupAssignment == staffData().assignedGroup)
+      );
+      allow list: if isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && resource.data.regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && resource.data.groupAssignment == staffData().assignedGroup);
+      allow create: if isValidId(participantId) && isValidParticipant(incoming()) && (
+        isCentralAdmin() ||
+        (isRegionalLeader() && incoming().regionNumber == staffData().assignedRegion)
+      );
+      allow update: if isValidId(participantId) && isValidParticipant(incoming()) &&
+        incoming().profileId == existing().profileId && (
+          isCentralAdmin() ||
+          (
+            isRegionalLeader() &&
+            existing().regionNumber == staffData().assignedRegion &&
+            incoming().regionNumber == staffData().assignedRegion &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'category', 'ageBandOrDob', 'groupAssignment',
+              'passportPhotoUrl', 'passportCloudinaryPublicId',
+              'guardianConsentRecorded', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(participantId) && isSuperAdmin();
+    }
+
+    // Per-Event Registrations
+    match /eventRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (
+        isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && existing().regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && existing().groupAssignment == staffData().assignedGroup)
+      );
+      allow list: if isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && resource.data.regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && resource.data.groupAssignment == staffData().assignedGroup);
+      allow create: if isValidId(registrationId) && isValidEventRegistration(incoming()) && (
+        isCentralAdmin() ||
+        (
+          isRegionalLeader() &&
+          incoming().regionNumber == staffData().assignedRegion &&
+          incoming().reviewStatus in ['draft', 'submitted']
+        )
+      );
+      allow update: if isValidId(registrationId) && isValidEventRegistration(incoming()) &&
+        incoming().participantId == existing().participantId &&
+        incoming().eventId == existing().eventId && (
+          isCentralAdmin() ||
+          (
+            isRegionalLeader() &&
+            existing().regionNumber == staffData().assignedRegion &&
+            incoming().regionNumber == staffData().assignedRegion &&
+            existing().reviewStatus in ['draft', 'correction_requested'] &&
+            incoming().reviewStatus in ['draft', 'submitted'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'groupAssignment', 'reviewStatus', 'submittedByEmail', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(registrationId) && isSuperAdmin();
+    }
+
+    // Attendance & On-Site Verification Logs
+    match /attendanceLogs/{logId} {
+      allow get: if isValidId(logId) && (
+        isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && existing().regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && existing().groupAssignment == staffData().assignedGroup)
+      );
+      allow list: if isCentralAdmin() ||
+        isRegistrationOfficer() ||
+        isHostelOfficer() ||
+        (isRegionalLeader() && resource.data.regionNumber == staffData().assignedRegion) ||
+        (isGroupLeader() && resource.data.groupAssignment == staffData().assignedGroup);
+      allow create: if isValidId(logId) && isValidAttendanceLog(incoming()) &&
+        incoming().operatorEmail == userEmail() && (
+          isCentralAdmin() ||
+          (isRegistrationOfficer() && incoming().checkInType == 'central_checkin') ||
+          (isHostelOfficer() && incoming().checkInType == 'hostel_access') ||
+          (isRegionalLeader() && incoming().checkInType == 'regional_attendance' && incoming().regionNumber == staffData().assignedRegion) ||
+          (isGroupLeader() && incoming().checkInType == 'group_attendance' && incoming().groupAssignment == staffData().assignedGroup)
+        );
+      allow update, delete: if false;
+    }
+
+    // Immutable Administrative Audit Trail
+    match /auditLogs/{auditId} {
+      allow get: if isValidId(auditId) && isCentralAdmin();
+      allow list: if isCentralAdmin();
+      allow create: if isValidId(auditId) && isAnyStaff() && isValidAuditLog(incoming()) &&
+        incoming().actorEmail == userEmail();
+      allow update, delete: if false;
+    }
+  }
+}
