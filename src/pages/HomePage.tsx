@@ -39,6 +39,17 @@ export const HomePage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Preload subsequent hero slides in the background after initial paint so transitions are instant
+  useEffect(() => {
+    const preloadTimer = window.setTimeout(() => {
+      VERIFIED_HERO_SLIDES.slice(1).forEach((slide) => {
+        const img = new Image();
+        img.src = slide.imageUrl;
+      });
+    }, 600);
+    return () => window.clearTimeout(preloadTimer);
+  }, []);
+
   const featuredReleases = useMemo(() => {
     const flagged = releases.filter((r) => r.featured);
     return (flagged.length > 0 ? flagged : releases).slice(0, 4);
@@ -74,18 +85,20 @@ export const HomePage: React.FC = () => {
     <div>
       {/* 1. Full-Width Photographic Hero */}
       <section className="relative min-h-[88vh] lg:min-h-[92vh] bg-[#0A1628] overflow-hidden flex items-end">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="sync" initial={false}>
           <motion.div
             key={activeSlide}
-            initial={{ opacity: 0, scale: 1.03 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
             className="absolute inset-0"
           >
-            <img
+            <SafeImage
               src={currentSlide.imageUrl}
               alt={currentSlide.caption}
+              loading="eager"
+              fetchPriority={activeSlide === 0 ? 'high' : 'auto'}
               className="w-full h-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628] via-[#0A1628]/65 to-[#0A1628]/35" />
@@ -242,7 +255,7 @@ export const HomePage: React.FC = () => {
               <figure>
                 <div className="overflow-hidden bg-[#0A1628]">
                   <SafeImage
-                    src="/images/MFM%20GTCH%20CHOIR%201.jpg"
+                    src="/images/gtch-choir-ensemble.webp"
                     alt="MFM Guitar Choir ensemble ministering during the 70 Days Prayer and Fasting Thanksgiving Service"
                     className="w-full aspect-[4/3] object-cover"
                   />
@@ -395,7 +408,7 @@ export const HomePage: React.FC = () => {
                         featuredVideo?.thumbnailUrl ||
                         (featuredVideoId
                           ? `https://i.ytimg.com/vi/${featuredVideoId}/hqdefault.jpg`
-                          : '/images/MFM%20GTCH%201111.jpg')
+                          : '/images/gtch-lead-guitar.webp')
                       }
                       alt={featuredVideo?.title || 'MFM Guitar Choir Live Ministration'}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103"

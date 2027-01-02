@@ -43,7 +43,7 @@ export const AboutPage: React.FC = () => {
       <PageHeroHeader
         title="Our Story,"
         accentTitle="Heritage & Leadership"
-        backgroundImage="/images/MFM%20GTCH%20CHOIR%201.jpg"
+        backgroundImage="/images/gtch-choir-ensemble.webp"
         backgroundAlt="MFM Guitar Choir full ensemble ministration at International Headquarters"
         imagePosition="object-center lg:object-[70%_25%]"
         rightSlot={
@@ -96,7 +96,7 @@ export const AboutPage: React.FC = () => {
             <aside className="lg:col-span-5 space-y-8">
               <figure>
                 <SafeImage
-                  src="/images/MFM%20GTCH%20111.jpg"
+                  src="/images/gtch-youth-guitarists.webp"
                   alt="Junior guitarists of MFM Guitar Choir ministering during Thanksgiving Service"
                   className="w-full aspect-[4/3] object-cover bg-[#0A1628]"
                 />

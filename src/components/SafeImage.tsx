@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getOptimizedImageUrl } from '../lib/cloudinary';
 
 interface SafeImageProps {
@@ -7,6 +7,7 @@ interface SafeImageProps {
   className?: string;
   width?: number;
   loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
   fallbackTitle?: string;
 }
 
@@ -16,12 +17,34 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   className = '',
   width = 1200,
   loading = 'lazy',
+  fetchPriority,
   fallbackTitle,
 }) => {
+  const primarySrc = src ? getOptimizedImageUrl(src, width) : '';
+  const [activeSrc, setActiveSrc] = useState(primarySrc);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
-  if (!src || failed) {
+  // Reset source & error state whenever the target src changes
+  useEffect(() => {
+    setActiveSrc(primarySrc);
+    setFailed(false);
+  }, [primarySrc]);
+
+  const handleError = () => {
+    // Graceful fallback from local .webp to matching progressive .jpg before showing placeholder
+    if (activeSrc.startsWith('/images/') && activeSrc.endsWith('.webp')) {
+      setActiveSrc(activeSrc.replace(/\.webp$/, '.jpg'));
+      return;
+    }
+    // Fallback from YouTube maxresdefault (1280x720) to hqdefault (480x360) if a video lacks maxres
+    if (activeSrc.includes('i.ytimg.com/vi/') && activeSrc.endsWith('/maxresdefault.jpg')) {
+      setActiveSrc(activeSrc.replace('/maxresdefault.jpg', '/hqdefault.jpg'));
+      return;
+    }
+    setFailed(true);
+  };
+
+  if (!activeSrc || failed) {
     return (
       <div
         role="img"
@@ -44,14 +67,14 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={getOptimizedImageUrl(src, width)}
+      src={activeSrc}
       alt={alt}
       loading={loading}
       decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
-      onLoad={() => setLoaded(true)}
-      onError={() => setFailed(true)}
-      className={`transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-90'} ${className}`}
+      onError={handleError}
+      className={className}
     />
   );
 };

@@ -202,7 +202,7 @@ export const StaffLoginView: React.FC = () => {
       {/* Right Column — Full-Bleed Authentic MFM Guitar Choir Photography with Curved Accent Seam */}
       <div className="hidden lg:block lg:col-span-6 xl:col-span-7 relative bg-[#0A1628] overflow-hidden">
         <img
-          src="/images/MFM%20GTCH%20CHOIR%201.jpg"
+          src="/images/gtch-choir-ensemble.webp"
           alt="MFM Guitar Choir worship ministration"
           loading="lazy"
           decoding="async"

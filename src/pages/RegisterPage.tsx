@@ -69,7 +69,7 @@ export const RegisterPage: React.FC = () => {
       <PageHeroHeader
         title="Complete Registration in"
         accentTitle="4 Easy Steps!"
-        backgroundImage="/images/MFM%20GTCH%20111.jpg"
+        backgroundImage="/images/gtch-youth-guitarists.webp"
         backgroundAlt="MFM Guitar Choir youth and junior guitarists during ministry service"
         imagePosition="object-center lg:object-[72%_25%]"
         compact

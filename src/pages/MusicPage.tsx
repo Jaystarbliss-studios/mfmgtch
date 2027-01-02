@@ -235,7 +235,7 @@ export const MusicPage: React.FC = () => {
       <PageHeroHeader
         title="MFM Guitar Choir"
         accentTitle="Music Archive"
-        backgroundImage="/images/MFM%20GTCH%2011.jpg"
+        backgroundImage="/images/gtch-vocal-acoustic.webp"
         backgroundAlt="MFM Guitar Choir vocalists and acoustic guitarists ministering in worship"
         imagePosition="object-center lg:object-[72%_25%]"
         compact

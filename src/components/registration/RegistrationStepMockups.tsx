@@ -67,7 +67,7 @@ export const RegionalRegistrationMockup: React.FC = () => (
       <div className="flex items-center gap-2">
         <div className="relative w-9 h-9 shrink-0 overflow-hidden border border-[#0A1628]/15 bg-[#0A1628]">
           <img
-            src="/images/MFM%20GTCH%20CHOIR%201.jpg"
+            src="/images/gtch-choir-ensemble.webp"
             alt="Participant passport preview"
             loading="lazy"
             decoding="async"
@@ -120,7 +120,7 @@ export const CentralVerificationMockup: React.FC = () => (
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#0A1628]/8">
         <div className="flex items-center gap-2 min-w-0">
           <img
-            src="/images/MFM%20GTCH%2011.jpg"
+            src="/images/gtch-vocal-acoustic.webp"
             alt="Submitted participant"
             loading="lazy"
             decoding="async"
@@ -141,7 +141,7 @@ export const CentralVerificationMockup: React.FC = () => (
       <div className="flex items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2 min-w-0">
           <img
-            src="/images/MFM%20GTCH%20111.jpg"
+            src="/images/gtch-youth-guitarists.webp"
             alt="Pending participant"
             loading="lazy"
             decoding="async"
@@ -210,7 +210,7 @@ export const AccessVerificationMockup: React.FC = () => (
     <div className="flex-1 px-3 py-3 flex flex-col items-center justify-between text-center bg-[#F8FAFC]">
       <div className="relative">
         <img
-          src="/images/MFM%20GTCH%201111.jpg"
+          src="/images/gtch-lead-guitar.webp"
           alt="Verified participant"
           loading="lazy"
           decoding="async"

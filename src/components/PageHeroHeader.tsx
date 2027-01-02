@@ -55,6 +55,7 @@ export const PageHeroHeader: React.FC<PageHeroHeaderProps> = ({
           src={backgroundImage}
           alt={backgroundAlt}
           loading="eager"
+          fetchPriority="high"
           width={1600}
           className={`w-full h-full object-cover ${imagePosition} opacity-45 scale-[1.02]`}
         />

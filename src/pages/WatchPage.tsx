@@ -323,7 +323,7 @@ export const WatchPage: React.FC = () => {
         title="Video"
         accentTitle="Library"
         subtitle="Discover MFM Guitar Choir performances, worship sessions, retreats and special events."
-        backgroundImage="/images/MFM%20GTCH%201111.jpg"
+        backgroundImage="/images/gtch-lead-guitar.webp"
         backgroundAlt="MFM Guitar Choir live guitar ministration under worship stage lighting"
         imagePosition="object-center lg:object-[75%_30%]"
         actions={
@@ -719,7 +719,7 @@ export const WatchPage: React.FC = () => {
                             video.thumbnailUrl ||
                             (video.youtubeId
                               ? `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`
-                              : '/images/MFM%20GTCH%20CHOIR%201.jpg')
+                              : '/images/gtch-choir-ensemble.webp')
                           }
                           alt={video.title}
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"

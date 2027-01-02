@@ -7,12 +7,35 @@ export interface SignedUploadResult {
   accessMode: 'public' | 'authenticated';
 }
 
+const LEGACY_LOCAL_IMAGE_MAP: Record<string, string> = {
+  'mfm gtch choir 1.jpg': '/images/gtch-choir-ensemble.webp',
+  'mfm gtch 1111.jpg': '/images/gtch-lead-guitar.webp',
+  'mfm gtch 11.jpg': '/images/gtch-vocal-acoustic.webp',
+  'mfm gtch 111.jpg': '/images/gtch-youth-guitarists.webp',
+  'dr joseph olubukola.jpg': '/images/dr-joseph-olubukola.webp',
+};
+
 export function getOptimizedImageUrl(url: string, width = 1200): string {
   if (!url) return '';
-  if (url.includes('res.cloudinary.com') && url.includes('/upload/')) {
-    return url.replace('/upload/', `/upload/f_auto,q_auto,w_${width},c_limit/`);
+  const trimmed = url.trim();
+
+  // Normalize any legacy /images/ paths containing spaces (including existing Firestore records)
+  if (trimmed.startsWith('/images/')) {
+    let filePart = trimmed.slice('/images/'.length);
+    try {
+      filePart = decodeURIComponent(filePart);
+    } catch {
+      // Keep original filename part if malformed encoding
+    }
+    const mapped = LEGACY_LOCAL_IMAGE_MAP[filePart.toLowerCase()];
+    if (mapped) return mapped;
+    return trimmed;
   }
-  return url;
+
+  if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/upload/')) {
+    return trimmed.replace('/upload/', `/upload/f_auto,q_auto,w_${width},c_limit/`);
+  }
+  return trimmed;
 }
 
 export async function uploadImageViaSignedEndpoint(

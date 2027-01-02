@@ -78,7 +78,7 @@ export const ProgrammeDetailPage: React.FC = () => {
       <PageHeroHeader
         title={programme.title}
         subtitle={programme.subtitle}
-        backgroundImage={programme.imageUrl || '/images/MFM%20GTCH%20CHOIR%201.jpg'}
+        backgroundImage={programme.imageUrl || '/images/gtch-choir-ensemble.webp'}
         backgroundAlt={programme.title}
         topSlot={
           <Link
