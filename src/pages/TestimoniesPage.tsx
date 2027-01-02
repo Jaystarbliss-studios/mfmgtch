@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { usePlatform } from '../context/PlatformContext';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export const TestimoniesPage: React.FC = () => {
@@ -15,20 +16,14 @@ export const TestimoniesPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-3">
-            Verified Ministry Accounts
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white">
-            Testimonies
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl">
-            Every testimony published here has been reviewed and approved by ministry leadership with
-            recorded contributor consent.
-          </p>
-        </div>
-      </section>
+      <PageHeroHeader
+        title="Ministry"
+        accentTitle="Testimonies"
+        subtitle="Every testimony published here has been reviewed and approved by ministry leadership with recorded contributor consent."
+        backgroundImage="https://i.ytimg.com/vi/NZtjQ_K1ZTE/maxresdefault.jpg"
+        backgroundAlt="MFM Guitar Choir worship ministration at International Headquarters"
+        imagePosition="object-center"
+      />
 
       <section className="bg-[#FFFFFF] py-16 lg:py-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">

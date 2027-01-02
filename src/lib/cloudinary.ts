@@ -18,11 +18,12 @@ export function getOptimizedImageUrl(url: string, width = 1200): string {
 export async function uploadImageViaSignedEndpoint(
   file: File,
   folder: string,
-  accessMode: 'public' | 'authenticated' = 'public'
+  accessMode: 'public' | 'authenticated' = 'public',
+  sessionToken?: string | null
 ): Promise<SignedUploadResult> {
-  const idToken = await auth.currentUser?.getIdToken();
+  const idToken = (await auth.currentUser?.getIdToken()) || sessionToken;
   if (!idToken) {
-    throw new Error('Sign in as an authorised administrator before uploading media.');
+    throw new Error('Sign in as an authorised staff member before uploading media.');
   }
 
   const signResponse = await fetch('/api/cloudinary-sign', {

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Award, ArrowRight } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { SafeImage } from '../components/SafeImage';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { GlobalReachMap } from '../components/GlobalReachMap';
 import { usePageMeta } from '../hooks/usePageMeta';
 
@@ -38,34 +39,26 @@ export const AboutPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      {/* Editorial Header */}
-      <section className="bg-[#0A1628] text-white py-20 lg:py-24 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
-            <div className="lg:col-span-8">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-4">
-                Institutional Archive · Mountain of Fire and Miracles Ministries
-              </p>
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] text-white">
-                Our Story, Heritage &amp; Leadership
-              </h1>
-            </div>
-            <div className="lg:col-span-4 text-sm text-slate-300 leading-relaxed">
-              Tracing the spiritual origin, musical discipline, verified milestones, and leadership
-              of the MFM Guitar Choir from September 3, 2006 to the present.
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Atmospheric Editorial Header */}
+      <PageHeroHeader
+        title="Our Story,"
+        accentTitle="Heritage & Leadership"
+        backgroundImage="/images/MFM%20GTCH%20CHOIR%201.jpg"
+        backgroundAlt="MFM Guitar Choir full ensemble ministration at International Headquarters"
+        imagePosition="object-center lg:object-[70%_25%]"
+        rightSlot={
+          <p className="text-sm sm:text-base text-slate-200/90 leading-relaxed">
+            Tracing the spiritual origin, musical discipline, verified milestones, and leadership of
+            the MFM Guitar Choir from September 3, 2006 to the present.
+          </p>
+        }
+      />
 
       {/* 1. Our Story — Long-form Editorial Spread */}
       <section id="story" className="bg-[#FFFFFF] py-20 lg:py-24 border-b border-[#0A1628]/8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <div className="lg:col-span-7 space-y-6 editorial-prose text-base text-slate-700">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF]">
-                01 · Our Story
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
                 Born in Worship, Built on Discipline
               </h2>
@@ -149,9 +142,6 @@ export const AboutPage: React.FC = () => {
       <section id="milestones" className="bg-[#F8FAFC] py-20 lg:py-24 border-b border-[#0A1628]/8">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-14">
-            <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-              02 · Chronological Archive
-            </p>
             <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
               History &amp; Verified Milestones
             </h2>
@@ -208,9 +198,6 @@ export const AboutPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-4">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                03 · Honours
-              </p>
               <h2 className="font-display text-3xl font-semibold text-[#0A1628]">
                 Verified Awards &amp; Recognition
               </h2>
@@ -246,9 +233,6 @@ export const AboutPage: React.FC = () => {
       <section id="leadership" className="bg-[#F8FAFC] py-20 lg:py-24 border-b border-[#0A1628]/8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-12">
-            <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-              04 · Spiritual &amp; Musical Oversight
-            </p>
             <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
               Leadership
             </h2>
@@ -291,9 +275,6 @@ export const AboutPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-2">
-                05 · Global Reach
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
                 Verified Ministry Footprint
               </h2>

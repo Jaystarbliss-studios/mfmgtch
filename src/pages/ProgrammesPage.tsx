@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, Calendar, Check, MapPin, MinusCircle } from '
 import { usePlatform } from '../context/PlatformContext';
 import { resolveEventState, sanitizeSafeUrl } from '../lib/contentService';
 import { SafeImage } from '../components/SafeImage';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { EventState } from '../types/platform';
 
@@ -53,38 +54,29 @@ export const ProgrammesPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      {/* Header */}
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-3">
-            Ministry Calendar &amp; Recurring Initiatives
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white max-w-3xl leading-tight">
-            Programmes, Events &amp; Ministry Guidelines
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl leading-relaxed">
-            Training initiatives, annual retreats, creative worship challenges, and archived
-            milestones managed from the central MFM Guitar Choir platform.
-          </p>
-          <div className="mt-6">
-            <Link
-              to="/register"
-              className="inline-flex items-center gap-2 px-5 py-3 bg-[#D946EF] text-white text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors"
-            >
-              <span>Programme &amp; Retreat Registration</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* Atmospheric Header */}
+      <PageHeroHeader
+        title="Programmes, Events &"
+        accentTitle="Ministry Guidelines"
+        subtitle="Training initiatives, annual retreats, creative worship challenges, and archived milestones managed from the central MFM Guitar Choir platform."
+        backgroundImage="https://i.ytimg.com/vi/ZxnBz4E09PU/maxresdefault.jpg"
+        backgroundAlt="MFM Guitar Choir New Year Retreat worship session"
+        imagePosition="object-center lg:object-[72%_35%]"
+        actions={
+          <Link
+            to="/register"
+            className="inline-flex items-center gap-2 px-5 py-3 bg-[#D946EF] text-white text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors"
+          >
+            <span>Programme &amp; Retreat Registration</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        }
+      />
 
       {/* Recurring Programmes Directory */}
       <section className="bg-[#FFFFFF] py-16 lg:py-22 border-b border-[#0A1628]/8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-10">
-            <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-              Recurring Initiatives
-            </p>
             <h2 className="font-display text-3xl font-semibold text-[#0A1628]">
               Core GTCH Programmes
             </h2>
@@ -142,9 +134,6 @@ export const ProgrammesPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[#0A1628]/10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Event Schedule
-              </p>
               <h2 className="font-display text-3xl font-semibold text-[#0A1628]">
                 Events &amp; Historical Archive
               </h2>
@@ -278,9 +267,6 @@ export const ProgrammesPage: React.FC = () => {
       <section id="guidelines" className="bg-[#FFFFFF] py-16 lg:py-22">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-12">
-            <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-              Standards of Conduct
-            </p>
             <h2 className="font-display text-3xl font-semibold text-[#0A1628]">
               MFM Guitar Choir Guidelines (Do&rsquo;s &amp; Don&rsquo;ts)
             </h2>

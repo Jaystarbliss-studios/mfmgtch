@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Play } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { extractYouTubeVideoId, resolveEventState } from '../lib/contentService';
 import { SafeImage } from '../components/SafeImage';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export const ProgrammeDetailPage: React.FC = () => {
@@ -73,43 +74,30 @@ export const ProgrammeDetailPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      {/* Hero Banner */}
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Atmospheric Programme Hero Banner */}
+      <PageHeroHeader
+        title={programme.title}
+        subtitle={programme.subtitle}
+        backgroundImage={programme.imageUrl || '/images/MFM%20GTCH%20CHOIR%201.jpg'}
+        backgroundAlt={programme.title}
+        topSlot={
           <Link
             to="/programmes"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-[#E879F9] mb-6"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-[#E879F9] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> All Programmes
           </Link>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              {programme.cadence && (
-                <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9]">
-                  {programme.cadence}
-                </p>
-              )}
-              <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white leading-tight">
-                {programme.title}
-              </h1>
-              {programme.subtitle && (
-                <p className="text-base text-slate-300 leading-relaxed max-w-2xl">
-                  {programme.subtitle}
-                </p>
-              )}
-            </div>
-            {programme.imageUrl && (
-              <div className="lg:col-span-5">
-                <SafeImage
-                  src={programme.imageUrl}
-                  alt={programme.title}
-                  className="w-full aspect-[16/10] object-cover border border-white/15"
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+        }
+        rightSlot={
+          programme.imageUrl ? (
+            <SafeImage
+              src={programme.imageUrl}
+              alt={programme.title}
+              className="w-full aspect-[16/10] object-cover rounded-xl border border-white/15 shadow-2xl"
+            />
+          ) : undefined
+        }
+      />
 
       {/* Programme Overview & Highlights */}
       <section className="bg-[#FFFFFF] py-16 lg:py-20 border-b border-[#0A1628]/8">
@@ -145,9 +133,6 @@ export const ProgrammeDetailPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-white/10">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#E879F9] mb-2">
-                {isNewSongChallenge ? 'Yearly Edition & Round Archive' : 'Programme Video Archive'}
-              </p>
               <h2 className="font-display text-3xl font-semibold text-white">
                 {isNewSongChallenge
                   ? 'New Song Challenge Performances'

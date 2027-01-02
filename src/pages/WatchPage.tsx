@@ -1,65 +1,181 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Film, Play, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowUpRight,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  Play,
+  Radio,
+  Search,
+  X,
+} from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { OFFICIAL_LINKS, WATCH_CATEGORIES } from '../data/verifiedSeed';
 import { extractYouTubeVideoId } from '../lib/contentService';
 import { SafeImage } from '../components/SafeImage';
-import { SocialBrandIcon } from '../components/SocialBrandIcon';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { VideoItem } from '../types/platform';
+
+interface LiveBroadcastResponse {
+  isLive: boolean;
+  source: 'youtube_verified_auto' | 'youtube_channel_live' | 'offline';
+  checkedAt: string;
+  channelId: string;
+  broadcast: {
+    videoId: string;
+    title: string;
+    thumbnailUrl: string;
+    watchUrl: string;
+    channelTitle: string;
+    startedAt?: string;
+  } | null;
+}
+
+const LIVE_POLL_INTERVAL_MS = 3 * 60 * 1000;
+const VIDEOS_PER_PAGE = 12;
 
 export const WatchPage: React.FC = () => {
   const { videos: curatedVideos, settings } = usePlatform();
   const [searchParams, setSearchParams] = useSearchParams();
 
   usePageMeta({
-    title: 'Watch GTCH | Video & YouTube Library | MFM Guitar Choir',
+    title: 'Video Library | MFM Guitar Choir',
     description:
-      'Watch MFM Guitar Choir annual concerts, New Year retreats, New Song Challenge rounds, Guitar Praise instrumental competitions, Choir Awards, official music videos, and live worship medleys.',
+      'Discover MFM Guitar Choir performances, worship sessions, retreats, live broadcasts, and special events.',
   });
 
   const [apiVideos, setApiVideos] = useState<VideoItem[]>([]);
-  const [apiStatus, setApiStatus] = useState<'loading' | 'live' | 'fallback'>('loading');
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  // Live broadcast status (reuses existing quota-safe endpoint + CMS manual override)
+  const [liveStatus, setLiveStatus] = useState<LiveBroadcastResponse | null>(null);
+  const [liveLoading, setLiveLoading] = useState(true);
+  const [livePlayerOpen, setLivePlayerOpen] = useState(false);
 
   const [selectedCategory, setSelectedCategory] = useState<string>(
     searchParams.get('category') || 'All'
   );
   const [selectedYear, setSelectedYear] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
-  const [embedPlaying, setEmbedPlaying] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
 
-  const fetchYouTubeBatch = async (pageToken = '') => {
+  const channelId = settings.youtubeChannelId || 'UCfzWfVg-545uhAlmGNMFmQQ';
+
+  const checkLiveBroadcast = useCallback(async () => {
     try {
-      const channelId = settings.youtubeChannelId || 'UCfzWfVg-545uhAlmGNMFmQQ';
       const url = new URL('/api/youtube-videos', window.location.origin);
+      url.searchParams.set('mode', 'live');
       url.searchParams.set('channelId', channelId);
-      if (pageToken) url.searchParams.set('pageToken', pageToken);
-
       const res = await fetch(url.toString());
-      if (!res.ok) {
-        setApiStatus('fallback');
-        return;
-      }
-      const data = await res.json();
-      if (data.configured && Array.isArray(data.videos)) {
-        setApiVideos((prev) => (pageToken ? [...prev, ...data.videos] : data.videos));
-        setNextPageToken(data.nextPageToken || null);
-        setApiStatus('live');
-      } else {
-        setApiStatus('fallback');
+      if (!res.ok) return;
+      const data = (await res.json()) as LiveBroadcastResponse;
+      if (typeof data?.isLive === 'boolean') {
+        setLiveStatus(data);
       }
     } catch {
-      setApiStatus('fallback');
+      // Quietly fall back to offline / admin manual override
+    } finally {
+      setLiveLoading(false);
     }
-  };
+  }, [channelId]);
+
+  useEffect(() => {
+    checkLiveBroadcast();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        checkLiveBroadcast();
+      }
+    }, LIVE_POLL_INTERVAL_MS);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkLiveBroadcast();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [checkLiveBroadcast]);
+
+  // Resolve active live broadcast: 1) Automatic verified YouTube Live -> 2) Manual admin override -> 3) Offline
+  const activeLiveBroadcast = useMemo(() => {
+    if (liveStatus?.isLive && liveStatus.broadcast?.videoId) {
+      return {
+        videoId: liveStatus.broadcast.videoId,
+        title: liveStatus.broadcast.title || 'MFM Guitar Choir Live Broadcast',
+        thumbnailUrl:
+          liveStatus.broadcast.thumbnailUrl ||
+          `https://i.ytimg.com/vi/${liveStatus.broadcast.videoId}/hqdefault.jpg`,
+        watchUrl:
+          liveStatus.broadcast.watchUrl ||
+          `https://www.youtube.com/watch?v=${liveStatus.broadcast.videoId}`,
+        channelTitle: liveStatus.broadcast.channelTitle || 'MFM Guitar Choir',
+      };
+    }
+
+    if (settings.liveOverrideActive && settings.liveOverrideUrl) {
+      const manualId = extractYouTubeVideoId(settings.liveOverrideUrl);
+      if (manualId) {
+        return {
+          videoId: manualId,
+          title: settings.liveOverrideTitle?.trim() || 'MFM Guitar Choir Live Broadcast',
+          thumbnailUrl: `https://i.ytimg.com/vi/${manualId}/hqdefault.jpg`,
+          watchUrl: `https://www.youtube.com/watch?v=${manualId}`,
+          channelTitle: 'MFM Guitar Choir',
+        };
+      }
+    }
+
+    return null;
+  }, [liveStatus, settings.liveOverrideActive, settings.liveOverrideTitle, settings.liveOverrideUrl]);
+
+  const fetchYouTubeBatch = useCallback(
+    async (pageToken = '') => {
+      try {
+        const url = new URL('/api/youtube-videos', window.location.origin);
+        url.searchParams.set('channelId', channelId);
+        if (pageToken) url.searchParams.set('pageToken', pageToken);
+
+        const res = await fetch(url.toString());
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.configured && Array.isArray(data.videos)) {
+          setApiVideos((prev) => (pageToken ? [...prev, ...data.videos] : data.videos));
+          setNextPageToken(data.nextPageToken || null);
+        }
+      } catch {
+        // Fallback smoothly to curated Firestore / verified archive
+      }
+    },
+    [channelId]
+  );
 
   useEffect(() => {
     fetchYouTubeBatch();
-  }, [settings.youtubeChannelId]);
+  }, [fetchYouTubeBatch]);
+
+  // Sync ?category= URL query changes
+  useEffect(() => {
+    const paramCat = searchParams.get('category') || 'All';
+    setSelectedCategory(paramCat);
+  }, [searchParams]);
+
+  // Reset pagination whenever filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory, selectedYear, searchQuery]);
 
   // Merge Firestore curated videos + YouTube API uploads deduplicated by YouTube ID
   const allVideos = useMemo(() => {
@@ -69,13 +185,16 @@ export const WatchPage: React.FC = () => {
       map.set(ytId || v.id, { ...v, youtubeId: ytId || undefined });
     });
     apiVideos.forEach((v) => {
-      const key = v.youtubeId || v.id;
-      if (!map.has(key)) map.set(key, v);
+      const ytId = v.youtubeId || (v.youtubeUrl ? extractYouTubeVideoId(v.youtubeUrl) : null);
+      const key = ytId || v.id;
+      if (!map.has(key)) {
+        map.set(key, { ...v, youtubeId: ytId || undefined });
+      }
     });
     return Array.from(map.values()).sort((a, b) => b.year - a.year);
   }, [curatedVideos, apiVideos]);
 
-  // Preserve canonical MFMGTCH watch categories order + any additional CMS categories
+  // Dynamic categories in canonical GTCH order plus any custom CMS categories
   const categoryStats = useMemo(() => {
     const counts = new Map<string, number>();
     WATCH_CATEGORIES.forEach((c) => counts.set(c, 0));
@@ -87,10 +206,14 @@ export const WatchPage: React.FC = () => {
     return Array.from(counts.entries()).filter(([, count]) => count > 0);
   }, [allVideos]);
 
-  const activeYears = useMemo(() => {
+  const availableYears = useMemo(() => {
     const set = new Set<number>();
-    allVideos.forEach((v) => set.add(v.year));
-    return ['All', ...Array.from(set).sort((a, b) => b - a).map(String)];
+    allVideos.forEach((v) => {
+      if (v.year) set.add(v.year);
+    });
+    return Array.from(set)
+      .sort((a, b) => b - a)
+      .map(String);
   }, [allVideos]);
 
   const filteredVideos = useMemo(() => {
@@ -103,56 +226,87 @@ export const WatchPage: React.FC = () => {
         v.title.toLowerCase().includes(q) ||
         (v.description || '').toLowerCase().includes(q) ||
         (v.programme || '').toLowerCase().includes(q) ||
+        (v.round || '').toLowerCase().includes(q) ||
         v.category.toLowerCase().includes(q) ||
         v.originChannel.toLowerCase().includes(q)
       );
     });
   }, [allVideos, selectedCategory, selectedYear, searchQuery]);
 
-  const groupedByCategory = useMemo(() => {
-    const groups: Array<{ category: string; items: VideoItem[] }> = [];
-    for (const [cat] of categoryStats) {
-      const items = filteredVideos.filter((v) => v.category === cat);
-      if (items.length > 0) {
-        groups.push({ category: cat, items });
-      }
-    }
-    return groups;
-  }, [categoryStats, filteredVideos]);
+  const totalPages = Math.max(1, Math.ceil(filteredVideos.length / VIDEOS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedVideos = useMemo(() => {
+    const start = (safePage - 1) * VIDEOS_PER_PAGE;
+    return filteredVideos.slice(start, start + VIDEOS_PER_PAGE);
+  }, [filteredVideos, safePage]);
 
   const selectedVideo = useMemo(() => {
     if (activeVideoId) {
-      const found = filteredVideos.find((v) => v.id === activeVideoId);
-      if (found) return found;
+      const fromFiltered = filteredVideos.find((v) => v.id === activeVideoId);
+      if (fromFiltered) return fromFiltered;
+      const fromAll = allVideos.find((v) => v.id === activeVideoId);
+      if (fromAll) return fromAll;
     }
-    return filteredVideos.find((v) => v.featured) || filteredVideos[0] || null;
-  }, [filteredVideos, activeVideoId]);
+    return filteredVideos.find((v) => v.featured) || filteredVideos[0] || allVideos[0] || null;
+  }, [filteredVideos, allVideos, activeVideoId]);
 
-  const newSongChallengeVideos = useMemo(
-    () =>
-      allVideos.filter(
-        (v) =>
-          v.category === 'New Song Challenge' ||
-          (v.programme || '').toLowerCase().includes('new song challenge')
-      ),
-    [allVideos]
-  );
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || selectedCategory !== 'All' || selectedYear !== 'All';
 
   const handleSelectCategory = (cat: string) => {
     setSelectedCategory(cat);
-    setEmbedPlaying(false);
+    const nextParams = new URLSearchParams(searchParams);
     if (cat === 'All') {
-      searchParams.delete('category');
+      nextParams.delete('category');
     } else {
-      searchParams.set('category', cat);
+      nextParams.set('category', cat);
     }
-    setSearchParams(searchParams, { replace: true });
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setSelectedYear('All');
+    handleSelectCategory('All');
   };
 
   const handleSelectVideo = (video: VideoItem) => {
     setActiveVideoId(video.id);
-    setEmbedPlaying(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setPlayerOpen(true);
+    setLivePlayerOpen(false);
+    window.setTimeout(() => {
+      document
+        .getElementById('featured-video-stage')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
+
+  const handlePlayFeaturedFromHero = () => {
+    if (!selectedVideo) return;
+    handleSelectVideo(selectedVideo);
+  };
+
+  const handleBrowseVideos = () => {
+    document
+      .getElementById('video-archive-grid')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleLiveToolbarClick = () => {
+    if (activeLiveBroadcast) {
+      setLivePlayerOpen(true);
+      setPlayerOpen(false);
+    }
+    document
+      .getElementById('live-broadcast-section')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    document
+      .getElementById('video-archive-grid')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleLoadMore = async () => {
@@ -162,388 +316,519 @@ export const WatchPage: React.FC = () => {
     setLoadingMore(false);
   };
 
-  const showCategoryShelves =
-    selectedCategory === 'All' && selectedYear === 'All' && !searchQuery.trim();
-
-  const renderVideoCard = (video: VideoItem) => {
-    const isCurrent = selectedVideo?.id === video.id;
-    return (
-      <article
-        key={video.id}
-        className={`group border transition-colors ${
-          isCurrent
-            ? 'border-[#D946EF] bg-[#1a2847]'
-            : 'border-white/10 bg-[#111f38] hover:border-white/25'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => handleSelectVideo(video)}
-          className="w-full text-left cursor-pointer"
-        >
-          <div className="relative aspect-video bg-[#0A1628] overflow-hidden">
-            <SafeImage
-              src={
-                video.thumbnailUrl ||
-                (video.youtubeId
-                  ? `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`
-                  : '/images/MFM%20GTCH%20CHOIR%201.jpg')
-              }
-              alt={video.title}
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-104"
-              width={560}
-            />
-            <div className="absolute inset-0 bg-[#0A1628]/25 group-hover:bg-[#0A1628]/10 transition-colors flex items-center justify-center">
-              <span className="w-11 h-11 rounded-full bg-[#0A1628]/80 text-white flex items-center justify-center group-hover:bg-[#D946EF] transition-colors">
-                <Play className="w-4 h-4 ml-0.5 fill-current" />
-              </span>
-            </div>
-          </div>
-          <div className="p-4 space-y-1.5">
-            <div className="text-[11px] font-mono-tabular text-slate-400">
-              {video.year} · {video.round || video.category}
-            </div>
-            <h4 className="font-sans text-sm font-semibold text-white line-clamp-2 group-hover:text-[#E879F9] transition-colors">
-              {video.title}
-            </h4>
-            <div className="text-xs text-slate-400 truncate">{video.originChannel}</div>
-          </div>
-        </button>
-      </article>
-    );
-  };
-
   return (
-    <div className="pt-16 sm:pt-18 bg-[#0A1628] text-white min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Category & Archive Rail */}
-          <aside className="lg:col-span-3 space-y-6 lg:sticky lg:top-24">
-            <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-2">
-                Watch GTCH
-              </p>
-              <h1 className="font-display text-3xl font-semibold text-white">Video Library</h1>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Explore {allVideos.length} verified MFM Guitar Choir videos across{' '}
-                {categoryStats.length} watchable ministry categories.
-              </p>
-            </div>
-
-            {/* Search */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search concerts, retreats, rounds..."
-                aria-label="Search videos"
-                className="w-full pl-9 pr-3 py-2.5 bg-[#1a2847] border border-white/12 text-sm text-white placeholder:text-slate-400 focus:border-[#D946EF] focus:outline-none"
-              />
-            </div>
-
-            {/* All Watchable MFMGTCH Categories */}
-            <div className="space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Watchable Categories ({categoryStats.length})
-              </div>
+    <div className="pt-16 sm:pt-18 bg-[#0A1628] text-white min-h-screen overflow-x-clip">
+      {/* 1. Atmospheric Video Library Hero Header + Integrated Filter Toolbar */}
+      <PageHeroHeader
+        title="Video"
+        accentTitle="Library"
+        subtitle="Discover MFM Guitar Choir performances, worship sessions, retreats and special events."
+        backgroundImage="/images/MFM%20GTCH%201111.jpg"
+        backgroundAlt="MFM Guitar Choir live guitar ministration under worship stage lighting"
+        imagePosition="object-center lg:object-[75%_30%]"
+        actions={
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={handleBrowseVideos}
+              className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-[#D946EF] text-white text-xs sm:text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+              <span>Browse Videos</span>
+            </button>
+            <a
+              href={OFFICIAL_LINKS.youtube}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <span>Official YouTube Channel</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </a>
+          </div>
+        }
+        rightSlot={
+          selectedVideo?.youtubeId ? (
+            <div className="hidden lg:flex items-center justify-center">
               <button
                 type="button"
-                onClick={() => handleSelectCategory('All')}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                  selectedCategory === 'All'
-                    ? 'bg-[#D946EF] text-white font-semibold'
-                    : 'text-slate-300 hover:bg-[#1a2847] hover:text-white'
-                }`}
+                onClick={handlePlayFeaturedFromHero}
+                aria-label={`Play featured video: ${selectedVideo.title}`}
+                className="group relative flex flex-col items-center gap-2.5 cursor-pointer focus-visible:outline-none"
               >
-                <span className="truncate">All Categories</span>
-                <span className="font-mono-tabular text-xs opacity-80">{allVideos.length}</span>
+                <span className="w-20 h-20 rounded-full border-2 border-white/80 bg-[#0A1628]/45 backdrop-blur-sm text-white flex items-center justify-center shadow-[0_0_40px_rgba(217,70,239,0.3)] group-hover:scale-105 group-hover:bg-[#D946EF] group-hover:border-[#D946EF] transition-all">
+                  <Play className="w-8 h-8 ml-1 fill-current" />
+                </span>
+                <span className="text-xs font-medium text-slate-200/90 group-hover:text-white transition-colors">
+                  Watch Featured
+                </span>
               </button>
-              {categoryStats.map(([cat, count]) => (
+            </div>
+          ) : undefined
+        }
+        bottomSlot={
+          <div
+            aria-label="Filter video archive"
+            className="bg-[#0A1628]/80 backdrop-blur-md border border-white/15 p-2 sm:p-2.5 space-y-2"
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center gap-2 sm:gap-2.5">
+              {/* Search Input */}
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search videos..."
+                  aria-label="Search videos"
+                  className="w-full h-9 sm:h-10 pl-8 sm:pl-9 pr-8 bg-[#0e1c36]/90 border border-white/12 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:border-[#D946EF] focus:outline-none transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-1"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div aria-hidden="true" className="hidden lg:block w-px h-6 bg-white/12 shrink-0" />
+
+              {/* Compact 2-Column Mobile / Inline Desktop Selectors + Live Button */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center gap-2 sm:gap-2.5 shrink-0">
+                {/* Category Selector */}
+                <div className="relative min-w-0">
+                  <LayoutGrid className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    aria-label="Filter by category"
+                    value={selectedCategory}
+                    onChange={(e) => handleSelectCategory(e.target.value)}
+                    className="w-full lg:w-48 h-9 sm:h-10 pl-8 sm:pl-9 pr-7 sm:pr-8 bg-[#0e1c36]/90 border border-white/12 text-xs sm:text-sm text-white focus:border-[#D946EF] focus:outline-none appearance-none cursor-pointer transition-colors truncate"
+                  >
+                    <option value="All">All Categories</option>
+                    {categoryStats.map(([cat, count]) => (
+                      <option key={cat} value={cat}>
+                        {cat} ({count})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                {/* Year Selector */}
+                <div className="relative min-w-0">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    aria-label="Filter by year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className="w-full lg:w-32 h-9 sm:h-10 pl-8 sm:pl-9 pr-7 sm:pr-8 bg-[#0e1c36]/90 border border-white/12 text-xs sm:text-sm text-white focus:border-[#D946EF] focus:outline-none appearance-none cursor-pointer transition-colors"
+                  >
+                    <option value="All">All Years</option>
+                    {availableYears.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                {/* Live Broadcast Quick Button */}
                 <button
-                  key={cat}
                   type="button"
-                  onClick={() => handleSelectCategory(cat)}
-                  className={`w-full text-left px-3 py-2 text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                    selectedCategory === cat
-                      ? 'bg-[#D946EF] text-white font-semibold'
-                      : 'text-slate-300 hover:bg-[#1a2847] hover:text-white'
+                  onClick={handleLiveToolbarClick}
+                  className={`col-span-2 sm:col-span-1 h-9 sm:h-10 px-3 sm:px-3.5 border text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 ${
+                    activeLiveBroadcast
+                      ? 'bg-[#D946EF]/20 border-[#D946EF]/75 text-white hover:bg-[#D946EF]/30'
+                      : 'bg-[#0e1c36]/90 border-white/12 text-slate-200 hover:border-[#D946EF]/50 hover:text-white'
                   }`}
                 >
-                  <span className="truncate">{cat}</span>
-                  <span className="font-mono-tabular text-xs opacity-75 shrink-0">{count}</span>
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      activeLiveBroadcast ? 'bg-red-500 animate-pulse' : 'bg-slate-500'
+                    }`}
+                  />
+                  <span className="truncate">Live Broadcast</span>
+                  <Radio className="w-3.5 h-3.5 text-[#E879F9] shrink-0" />
                 </button>
-              ))}
+              </div>
             </div>
 
-            {/* Year Filter */}
-            {activeYears.length > 1 && (
-              <div className="pt-4 border-t border-white/10">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Filter by Year
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeYears.map((yr) => (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setSelectedYear(yr)}
-                      className={`px-2.5 py-1 text-xs font-mono-tabular cursor-pointer transition-colors ${
-                        selectedYear === yr
-                          ? 'bg-white text-[#0A1628] font-semibold'
-                          : 'bg-[#1a2847] text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  ))}
-                </div>
+            {hasActiveFilters && (
+              <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-white/10 text-[11px] sm:text-xs px-0.5">
+                <span className="font-mono-tabular text-slate-300">
+                  {filteredVideos.length} {filteredVideos.length === 1 ? 'result' : 'results'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="font-medium text-[#E879F9] hover:text-white transition-colors cursor-pointer"
+                >
+                  Clear filters
+                </button>
               </div>
             )}
+          </div>
+        }
+      />
 
-            {/* Official YouTube Channel & NSC Link */}
-            <div className="pt-4 border-t border-white/10 space-y-2.5 text-xs">
-              <a
-                href={OFFICIAL_LINKS.youtube}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-3 bg-[#1a2847] border border-white/10 text-slate-200 hover:border-[#D946EF] hover:text-white transition-colors"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  <SocialBrandIcon platform="YouTube" className="w-4 h-4 shrink-0" />
-                  <span>Official YouTube Channel</span>
-                </span>
-                <ArrowUpRight className="w-4 h-4 text-[#E879F9]" />
-              </a>
-              <Link
-                to="/programmes/new-song-challenge"
-                className="flex items-center justify-between p-3 bg-[#1a2847]/60 border border-white/10 text-slate-200 hover:border-[#D946EF] hover:text-white transition-colors"
-              >
-                <span className="font-medium">New Song Challenge Archive</span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
-              </Link>
+      {/* Main Single-Column Content Area */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10">
+        {/* 2. Atmospheric Live Broadcast Card (Dynamic Live / Offline State) */}
+        <section
+          id="live-broadcast-section"
+          aria-label="Live broadcast status"
+          className="scroll-mt-24"
+        >
+          <div className="relative overflow-hidden border border-white/12 bg-[#0e1c36]">
+            {/* Related Worship Concert Backdrop */}
+            <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
+              <SafeImage
+                src="https://i.ytimg.com/vi/XWJIoOhhcjA/maxresdefault.jpg"
+                alt=""
+                width={1400}
+                className="w-full h-full object-cover object-center opacity-35"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0A1628] via-[#0e1c36]/90 to-[#2a1242]/55" />
             </div>
-          </aside>
 
-          {/* Main Cinema Stage & Categorised Library */}
-          <main className="lg:col-span-9 space-y-10">
-            {/* Featured Stage Player */}
-            {selectedVideo && selectedVideo.youtubeId && (
-              <section aria-label="Featured video player" className="space-y-4">
-                <div className="aspect-video bg-[#1a2847] border border-white/12 overflow-hidden relative">
-                  {embedPlaying ? (
-                    <iframe
-                      src={`https://www.youtube-nocookie.com/embed/${selectedVideo.youtubeId}?autoplay=1&rel=0`}
-                      title={selectedVideo.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="w-full h-full border-0"
-                    />
-                  ) : (
-                    <div className="relative w-full h-full group">
-                      <SafeImage
-                        src={
-                          selectedVideo.thumbnailUrl ||
-                          `https://i.ytimg.com/vi/${selectedVideo.youtubeId}/hqdefault.jpg`
-                        }
-                        alt={selectedVideo.title}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628]/92 via-[#0A1628]/35 to-transparent" />
-                      <div className="absolute inset-0 flex items-center justify-center">
+            <div className="relative z-10 p-5 sm:p-7">
+              {liveLoading && !activeLiveBroadcast ? (
+                <div
+                  aria-busy="true"
+                  className="flex items-center justify-between gap-4 py-1 animate-pulse"
+                >
+                  <div className="space-y-2">
+                    <div className="h-5 w-40 bg-white/10" />
+                    <div className="h-3.5 w-60 bg-white/10" />
+                  </div>
+                  <div className="h-9 w-28 bg-white/10 hidden sm:block" />
+                </div>
+              ) : activeLiveBroadcast ? (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                    <div className="space-y-2 max-w-2xl">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-red-600 text-[11px] font-bold tracking-wider uppercase text-white">
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                        LIVE
+                      </span>
+                      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
+                        Live Broadcast
+                      </h2>
+                      <p className="text-sm text-slate-200 leading-relaxed">
+                        {activeLiveBroadcast.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
                         <button
                           type="button"
-                          onClick={() => setEmbedPlaying(true)}
-                          aria-label={`Play ${selectedVideo.title}`}
-                          className="w-20 h-20 rounded-full bg-[#D946EF] text-white flex items-center justify-center hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors cursor-pointer"
+                          onClick={() => {
+                            setLivePlayerOpen((open) => !open);
+                            setPlayerOpen(false);
+                          }}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-[#0A1628] text-xs sm:text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors cursor-pointer"
                         >
-                          <Play className="w-8 h-8 ml-0.5 fill-current" />
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>{livePlayerOpen ? 'Hide Live Stream' : 'Watch Live'}</span>
                         </button>
-                      </div>
-                      <div className="absolute bottom-0 inset-x-0 p-6">
-                        <div className="text-xs text-[#E879F9] font-mono-tabular mb-1">
-                          {selectedVideo.category} · {selectedVideo.year}
-                          {selectedVideo.round ? ` · ${selectedVideo.round}` : ''}
-                        </div>
-                        <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-                          {selectedVideo.title}
-                        </h2>
+                        <a
+                          href={activeLiveBroadcast.watchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-[#E879F9] transition-colors"
+                        >
+                          <span>Watch on YouTube</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
                       </div>
                     </div>
+                  </div>
+
+                  {livePlayerOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="max-w-5xl mx-auto"
+                    >
+                      <div className="aspect-video bg-[#070f1d] border border-white/15 overflow-hidden">
+                        <iframe
+                          src={`https://www.youtube-nocookie.com/embed/${activeLiveBroadcast.videoId}?autoplay=1&rel=0`}
+                          title={activeLiveBroadcast.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="w-full h-full border-0"
+                        />
+                      </div>
+                    </motion.div>
                   )}
                 </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h2 className="font-display text-xl sm:text-2xl font-semibold text-white">
+                      Live Broadcast
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300">
+                      We&apos;re not live at the moment. Live worship services and retreats appear
+                      here automatically whenever our stream begins.
+                    </p>
+                  </div>
+                  <a
+                    href={`${OFFICIAL_LINKS.youtube}/streams`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 border border-white/25 bg-[#0A1628]/60 text-xs font-semibold text-white hover:border-[#E879F9] hover:text-[#E879F9] transition-colors shrink-0 self-start sm:self-center"
+                  >
+                    <span>YouTube Live</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
 
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-white/10">
-                  <div className="space-y-1.5">
-                    <h2 className="font-display text-2xl font-semibold text-white">
+        {/* 3. Featured Video Player Stage (Opens seamlessly when playing a selected video) */}
+        <AnimatePresence>
+          {playerOpen && selectedVideo && selectedVideo.youtubeId && (
+            <motion.section
+              id="featured-video-stage"
+              aria-label="Selected video player"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+              className="scroll-mt-24"
+            >
+              <div className="max-w-5xl mx-auto bg-[#0e1c36]/95 border border-white/12 p-4 sm:p-5 space-y-4">
+                <div className="aspect-video bg-[#070f1d] border border-white/10 overflow-hidden">
+                  <iframe
+                    key={selectedVideo.youtubeId}
+                    src={`https://www.youtube-nocookie.com/embed/${selectedVideo.youtubeId}?autoplay=1&rel=0`}
+                    title={selectedVideo.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <h2 className="font-display text-lg sm:text-2xl font-semibold text-white leading-snug">
                       {selectedVideo.title}
                     </h2>
-                    <div className="text-xs text-slate-400">
-                      Channel:{' '}
-                      <span className="text-slate-200">{selectedVideo.originChannel}</span>
-                      {selectedVideo.isExternalMfmChannel && (
-                        <span> · Official MFM / Partner Broadcast</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                      <span className="font-mono-tabular text-slate-300">{selectedVideo.year}</span>
+                      <span aria-hidden="true">|</span>
+                      <span>{selectedVideo.category}</span>
+                      {selectedVideo.round && (
+                        <>
+                          <span aria-hidden="true">|</span>
+                          <span>{selectedVideo.round}</span>
+                        </>
                       )}
-                      {selectedVideo.programme && <span> · {selectedVideo.programme}</span>}
+                      <span aria-hidden="true">|</span>
+                      <span>{selectedVideo.originChannel}</span>
                     </div>
                     {selectedVideo.description && (
-                      <p className="text-sm text-slate-300 leading-relaxed pt-2 max-w-3xl">
+                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-3xl pt-0.5 line-clamp-2">
                         {selectedVideo.description}
                       </p>
                     )}
                   </div>
-                  <a
-                    href={
-                      selectedVideo.youtubeUrl ||
-                      `https://www.youtube.com/watch?v=${selectedVideo.youtubeId}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a2847] border border-white/15 text-xs font-semibold text-white hover:border-[#D946EF] shrink-0"
-                  >
-                    <SocialBrandIcon platform="YouTube" className="w-4 h-4 shrink-0" />
-                    <span>Watch on YouTube</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </section>
-            )}
 
-            {/* Category Quick-Switch Strip (Mobile & Quick Access) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('All')}
-                className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer border transition-colors ${
-                  selectedCategory === 'All'
-                    ? 'bg-white text-[#0A1628] border-white font-semibold'
-                    : 'bg-[#1a2847] text-slate-300 border-white/10 hover:border-white/30'
-                }`}
-              >
-                All Categories
-              </button>
-              {categoryStats.map(([cat]) => (
-                <button
-                  key={`strip-${cat}`}
-                  type="button"
-                  onClick={() => handleSelectCategory(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer border transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-[#D946EF] text-white border-[#D946EF] font-semibold'
-                      : 'bg-[#1a2847] text-slate-300 border-white/10 hover:border-white/30'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            {/* Categorised Shelves (All Mode) OR Filtered Grid */}
-            {filteredVideos.length === 0 ? (
-              <div className="py-16 text-center border border-white/10 bg-[#111f38] px-6">
-                <p className="text-sm text-slate-300">
-                  No videos match your current search or year filter.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedYear('All');
-                    handleSelectCategory('All');
-                  }}
-                  className="mt-4 px-5 py-2.5 bg-[#D946EF] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Show All Watch Categories
-                </button>
-              </div>
-            ) : showCategoryShelves ? (
-              <div className="space-y-12">
-                {groupedByCategory.map(({ category, items }) => (
-                  <section key={category} aria-label={category} className="space-y-4">
-                    <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-3">
-                      <div>
-                        <h3 className="font-display text-xl sm:text-2xl font-semibold text-white">
-                          {category}
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-0.5 font-mono-tabular">
-                          {items.length} {items.length === 1 ? 'video' : 'videos'}
-                        </p>
-                      </div>
-                      {items.length > 3 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectCategory(category)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E879F9] hover:text-white cursor-pointer shrink-0"
-                        >
-                          <span>View all {items.length}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                      {items.slice(0, 3).map(renderVideoCard)}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <section aria-label="Browse videos" className="space-y-5">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                  <h3 className="font-display text-xl sm:text-2xl font-semibold text-white">
-                    {selectedCategory === 'All' ? 'Matching Videos' : selectedCategory} (
-                    {filteredVideos.length})
-                  </h3>
-                  {apiStatus === 'live' && (
-                    <span className="text-xs text-slate-400">
-                      Synced via server-side YouTube Data API
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredVideos.map(renderVideoCard)}
-                </div>
-
-                {nextPageToken && (
-                  <div className="pt-4 text-center">
+                  <div className="flex items-center gap-4 shrink-0">
+                    <a
+                      href={
+                        selectedVideo.youtubeUrl ||
+                        `https://www.youtube.com/watch?v=${selectedVideo.youtubeId}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-[#E879F9] transition-colors"
+                    >
+                      <span>YouTube</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
                     <button
                       type="button"
-                      disabled={loadingMore}
-                      onClick={handleLoadMore}
-                      className="px-6 py-3 bg-[#1a2847] border border-white/15 text-sm font-semibold text-white hover:border-[#D946EF] disabled:opacity-50 cursor-pointer"
+                      onClick={() => setPlayerOpen(false)}
+                      aria-label="Close video player"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 border border-white/15 text-xs text-slate-300 hover:text-white hover:border-white/35 transition-colors cursor-pointer"
                     >
-                      {loadingMore ? 'Loading more videos...' : 'Load More Videos'}
+                      <X className="w-3.5 h-3.5" />
+                      <span>Close</span>
                     </button>
                   </div>
-                )}
-              </section>
-            )}
-
-            {/* New Song Challenge Highlight Banner */}
-            <section className="border border-white/12 bg-[#1a2847]/70 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E879F9]">
-                  <Film className="w-4 h-4" />
-                  <span>Yearly Contestant &amp; Round Archive</span>
                 </div>
-                <h3 className="font-display text-2xl font-semibold text-white">
-                  New Song Challenge Archive
-                </h3>
-                <p className="text-sm text-slate-300 max-w-xl">
-                  Browse verified New Song Challenge editions organised by year and round (
-                  {newSongChallengeVideos.length} verified videos archived across 2022–2026).
-                </p>
               </div>
-              <Link
-                to="/programmes/new-song-challenge"
-                className="px-5 py-3 bg-[#D946EF] text-white text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors shrink-0 text-center"
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {/* 4. Minimalist 3-Column Video Archive Grid */}
+        <section id="video-archive-grid" aria-label="Video archive" className="scroll-mt-24 space-y-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold text-white">
+              {selectedCategory === 'All' ? 'All Videos' : selectedCategory}
+            </h2>
+            <Link
+              to="/programmes/new-song-challenge"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-[#E879F9] transition-colors"
+            >
+              <span>New Song Challenge Archive</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {paginatedVideos.length === 0 ? (
+            <div className="py-16 text-center border border-white/10 bg-[#0e1c36]/50 px-6 space-y-4">
+              <p className="text-sm text-slate-300">No videos match your current filters.</p>
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="px-5 py-2.5 bg-[#D946EF] text-white text-xs font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors cursor-pointer"
               >
-                Open Archive
-              </Link>
-            </section>
-          </main>
-        </div>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {paginatedVideos.map((video) => {
+                const isSelected = playerOpen && selectedVideo?.id === video.id;
+                return (
+                  <article key={video.id} className="group min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectVideo(video)}
+                      aria-pressed={isSelected}
+                      className={`w-full h-full flex flex-col text-left rounded-xl overflow-hidden bg-[#0e1c36]/90 border transition-all duration-200 cursor-pointer focus-visible:outline-none ${
+                        isSelected
+                          ? 'border-[#D946EF] shadow-[0_0_24px_rgba(217,70,239,0.22)]'
+                          : 'border-white/10 hover:border-[#D946EF]/50 hover:-translate-y-0.5'
+                      }`}
+                    >
+                      {/* Clean 16:9 Thumbnail with Outlined Play Circle */}
+                      <div className="relative w-full aspect-video bg-[#070f1d] overflow-hidden">
+                        <SafeImage
+                          src={
+                            video.thumbnailUrl ||
+                            (video.youtubeId
+                              ? `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`
+                              : '/images/MFM%20GTCH%20CHOIR%201.jpg')
+                          }
+                          alt={video.title}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          width={560}
+                        />
+                        <div className="absolute inset-0 bg-[#0A1628]/25 group-hover:bg-[#0A1628]/10 transition-colors flex items-center justify-center">
+                          <span
+                            className={`w-12 h-12 rounded-full border-2 flex items-center justify-center transition-colors ${
+                              isSelected
+                                ? 'bg-[#D946EF] border-[#D946EF] text-white'
+                                : 'border-white/85 bg-[#0A1628]/45 backdrop-blur-[2px] text-white group-hover:bg-[#D946EF] group-hover:border-[#D946EF]'
+                            }`}
+                          >
+                            <Play className="w-4 h-4 ml-0.5 fill-current" />
+                          </span>
+                        </div>
+                        {isSelected && (
+                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-[#0A1628]/85 text-[11px] font-medium text-[#E879F9]">
+                            Now Playing
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Clean Card Typography */}
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+                        <h3
+                          className={`text-sm sm:text-[15px] font-semibold leading-snug line-clamp-2 transition-colors ${
+                            isSelected
+                              ? 'text-[#E879F9]'
+                              : 'text-white group-hover:text-[#E879F9]'
+                          }`}
+                        >
+                          {video.title}
+                        </h3>
+                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                          <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <span className="font-mono-tabular">{video.year}</span>
+                          <span aria-hidden="true" className="text-slate-600">
+                            |
+                          </span>
+                          <span className="truncate">{video.round || video.category}</span>
+                        </div>
+                      </div>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Clean Numbered Pagination + API Load More */}
+          {(totalPages > 1 || nextPageToken) && (
+            <div className="pt-4 flex flex-col items-center gap-4">
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Video library pagination"
+                  className="flex items-center justify-center gap-2"
+                >
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => handlePageChange(safePage - 1)}
+                    aria-label="Previous page"
+                    className="w-9 h-9 border border-white/12 bg-[#0e1c36] text-slate-300 hover:border-[#D946EF]/60 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => handlePageChange(page)}
+                      aria-current={page === safePage ? 'page' : undefined}
+                      className={`w-9 h-9 text-xs font-mono-tabular font-semibold transition-colors cursor-pointer ${
+                        page === safePage
+                          ? 'bg-[#D946EF] text-white'
+                          : 'border border-white/12 bg-[#0e1c36] text-slate-300 hover:border-[#D946EF]/60 hover:text-white'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => handlePageChange(safePage + 1)}
+                    aria-label="Next page"
+                    className="w-9 h-9 border border-white/12 bg-[#0e1c36] text-slate-300 hover:border-[#D946EF]/60 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </nav>
+              )}
+
+              {nextPageToken && (
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={handleLoadMore}
+                  className="px-6 py-2.5 border border-white/15 text-xs sm:text-sm font-medium text-white hover:border-[#D946EF] hover:text-[#E879F9] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {loadingMore ? 'Loading more videos...' : 'Load More Videos from YouTube'}
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

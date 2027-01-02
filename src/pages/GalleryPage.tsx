@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePlatform } from '../context/PlatformContext';
 import { SafeImage } from '../components/SafeImage';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export const GalleryPage: React.FC = () => {
@@ -70,20 +71,14 @@ export const GalleryPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-3">
-            Visual Archive
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white">
-            Photographic Gallery
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl">
-            Curated photography from MFM Guitar Choir ministrations, youth guitar training, and
-            headquarters services.
-          </p>
-        </div>
-      </section>
+      <PageHeroHeader
+        title="Photographic"
+        accentTitle="Gallery"
+        subtitle="Curated photography from MFM Guitar Choir ministrations, youth guitar training, and headquarters services."
+        backgroundImage="https://i.ytimg.com/vi/3buGV-vH-ak/maxresdefault.jpg"
+        backgroundAlt="MFM Guitar Choir 19th Anniversary and Evangelical Concert"
+        imagePosition="object-center"
+      />
 
       {/* Filter Bar */}
       <section className="bg-[#F8FAFC] border-b border-[#0A1628]/10">

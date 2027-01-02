@@ -53,14 +53,21 @@ interface ContentBundle {
   socialLinks: SocialLink[];
 }
 
+export type StaffAuthMethod = 'google' | 'access_code' | null;
+
 interface PlatformContextValue extends ContentBundle {
   contentLoading: boolean;
   refreshContent: () => Promise<void>;
   authReady: boolean;
+  authBusy: boolean;
   user: User | null;
   staffRole: StaffRole | null;
+  staffSessionToken: string | null;
+  authMethod: StaffAuthMethod;
   authError: string | null;
+  clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
+  signInWithAccessCode: (identifier: string, accessCode: string) => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -88,8 +95,12 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [contentLoading, setContentLoading] = useState(true);
 
   const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  // Stored strictly in memory (never localStorage or sessionStorage)
+  const [staffSessionToken, setStaffSessionToken] = useState<string | null>(null);
+  const [authMethod, setAuthMethod] = useState<StaffAuthMethod>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const refreshContent = useCallback(async () => {
@@ -114,16 +125,26 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (nextUser?.email && nextUser.emailVerified) {
         const resolved = await resolveCurrentStaffRole(nextUser.email);
         setStaffRole(resolved);
+        if (resolved) {
+          setAuthMethod('google');
+        }
       } else {
-        setStaffRole(null);
+        // Preserve an active server-verified access-code session if present
+        setStaffRole((prev) => (staffSessionToken ? prev : null));
+        if (!staffSessionToken) {
+          setAuthMethod(null);
+        }
       }
       setAuthReady(true);
     });
     return unsubscribe;
-  }, []);
+  }, [staffSessionToken]);
+
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
+    setAuthBusy(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       if (!cred.user.email || !cred.user.emailVerified) {
@@ -133,22 +154,74 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       const role = await resolveCurrentStaffRole(cred.user.email);
       setStaffRole(role);
-      if (!role) {
+      if (role) {
+        setAuthMethod('google');
+      } else {
         setAuthError(
-          `Signed in as ${cred.user.email}, but this email is not currently on the authorised GTCH staff allowlist.`
+          `Signed in as ${cred.user.email}, but this account is not currently authorised for the GTCH Staff Portal.`
         );
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
       setAuthError(message);
+    } finally {
+      setAuthBusy(false);
     }
   }, []);
 
+  const signInWithAccessCode = useCallback(
+    async (identifier: string, accessCode: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthBusy(true);
+      try {
+        const res = await fetch('/api/staff-auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'login',
+            identifier: identifier.trim(),
+            accessCode: accessCode.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.authenticated || !data.staffRole || !data.sessionToken) {
+          setAuthError(data.error || 'Invalid staff identifier or access code.');
+          return false;
+        }
+        setStaffSessionToken(data.sessionToken);
+        setStaffRole(data.staffRole as StaffRole);
+        setAuthMethod('access_code');
+        return true;
+      } catch {
+        setAuthError('Unable to reach staff authentication server. Please try again.');
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    []
+  );
+
   const logout = useCallback(async () => {
-    await signOut(auth);
+    const activeToken = staffSessionToken;
+    setStaffSessionToken(null);
     setStaffRole(null);
+    setAuthMethod(null);
     setAuthError(null);
-  }, []);
+    if (activeToken) {
+      fetch('/api/staff-auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeToken}`,
+        },
+        body: JSON.stringify({ action: 'logout' }),
+      }).catch(() => {});
+    }
+    if (auth.currentUser) {
+      await signOut(auth);
+    }
+  }, [staffSessionToken]);
 
   return (
     <PlatformContext.Provider
@@ -157,10 +230,15 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         contentLoading,
         refreshContent,
         authReady,
+        authBusy,
         user,
         staffRole,
+        staffSessionToken,
+        authMethod,
         authError,
+        clearAuthError,
         signInWithGoogle,
+        signInWithAccessCode,
         logout,
       }}
     >

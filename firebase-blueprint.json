@@ -16,6 +16,11 @@
         "announcementTitle": { "type": "string", "maxLength": 160 },
         "announcementBody": { "type": "string", "maxLength": 500 },
         "announcementUrl": { "type": "string", "maxLength": 500 },
+        "liveOverrideActive": { "type": "boolean" },
+        "liveOverrideUrl": { "type": "string", "maxLength": 500 },
+        "liveOverrideTitle": { "type": "string", "maxLength": 200 },
+        "liveOverrideUpdatedAt": { "type": "string", "maxLength": 64 },
+        "liveOverrideUpdatedBy": { "type": "string", "maxLength": 160 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["siteName", "tagline", "updatedAt"]
@@ -279,18 +284,43 @@
     },
     "StaffRole": {
       "title": "StaffRole",
-      "description": "Authorised staff role assignment for CMS and registration operations.",
+      "description": "Authorised multi-role staff account for CMS and registration operations.",
       "type": "object",
       "properties": {
+        "accountId": { "type": "string", "maxLength": 40, "pattern": "^GTCH-STF-[A-Z0-9]{4,10}$" },
         "email": { "type": "string", "maxLength": 160 },
         "displayName": { "type": "string", "maxLength": 120 },
-        "role": { "type": "string", "enum": ["super_admin", "central_management", "regional_leader", "group_leader", "registration_officer", "hostel_officer"] },
+        "role": { "type": "string", "enum": ["super_admin", "leadership", "central_management", "regional_leader", "group_leader", "registration_officer", "hostel_officer"] },
+        "roles": { "type": "array" },
         "assignedRegion": { "type": "string", "maxLength": 64 },
         "assignedGroup": { "type": "string", "maxLength": 64 },
         "active": { "type": "boolean" },
+        "activationStatus": { "type": "string", "enum": ["pending", "active", "revoked", "disabled"] },
+        "accessCodeStatus": { "type": "string", "enum": ["none", "issued", "activated", "expired", "revoked"] },
+        "accessCodeExpiresAt": { "type": "string", "maxLength": 64 },
+        "accessCodeIssuedAt": { "type": "string", "maxLength": 64 },
+        "lastActivityAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["email", "role", "active", "updatedAt"]
+    },
+    "StaffCredential": {
+      "title": "StaffCredential",
+      "description": "Hashed-only scrypt access code metadata managed strictly by Super Administrators (never plaintext).",
+      "type": "object",
+      "properties": {
+        "accountId": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "codeSalt": { "type": "string", "maxLength": 128 },
+        "codeHash": { "type": "string", "maxLength": 256 },
+        "oneTimeActivation": { "type": "boolean" },
+        "activated": { "type": "boolean" },
+        "revoked": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "issuedAt": { "type": "string", "maxLength": 64 },
+        "issuedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["accountId", "email", "codeSalt", "codeHash", "oneTimeActivation", "activated", "revoked", "expiresAt", "issuedAt"]
     },
     "ParticipantProfile": {
       "title": "ParticipantProfile",
@@ -383,7 +413,8 @@
     "/guidelines/{guidelineId}": { "schema": { "$ref": "#/entities/Guideline" }, "description": "Approved GTCH Do's and Don'ts" },
     "/socialLinks/{linkId}": { "schema": { "$ref": "#/entities/SocialLink" }, "description": "Official social and streaming channels" },
     "/mediaAssets/{assetId}": { "schema": { "$ref": "#/entities/MediaAsset" }, "description": "Managed Cloudinary and repository media metadata" },
-    "/staffRoles/{staffId}": { "schema": { "$ref": "#/entities/StaffRole" }, "description": "Role-based access control records" },
+    "/staffRoles/{staffId}": { "schema": { "$ref": "#/entities/StaffRole" }, "description": "Multi-role staff access control records" },
+    "/staffCredentials/{staffId}": { "schema": { "$ref": "#/entities/StaffCredential" }, "description": "Super-admin-only hashed access code digests (never plaintext)" },
     "/participants/{participantId}": { "schema": { "$ref": "#/entities/ParticipantProfile" }, "description": "Private participant identity records" },
     "/eventRegistrations/{registrationId}": { "schema": { "$ref": "#/entities/EventRegistration" }, "description": "Per-event participant registration instances" },
     "/attendanceLogs/{logId}": { "schema": { "$ref": "#/entities/AttendanceLog" }, "description": "On-site check-in, hostel, and group attendance logs" },

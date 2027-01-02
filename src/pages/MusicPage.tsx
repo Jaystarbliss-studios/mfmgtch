@@ -1,10 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, ChevronDown, ChevronUp, Disc3, Search } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  ArrowUpRight,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Disc3,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { OFFICIAL_LINKS } from '../data/verifiedSeed';
 import { SafeImage } from '../components/SafeImage';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { MusicRelease, MusicTrack } from '../types/platform';
 
@@ -16,6 +27,16 @@ type MusicFilterType =
   | 'Live Release'
   | 'Instrumental'
   | 'collaborations';
+
+const MUSIC_TYPE_OPTIONS: ReadonlyArray<{ id: MusicFilterType; label: string }> = [
+  { id: 'all', label: 'All Music' },
+  { id: 'Album', label: 'Albums' },
+  { id: 'EP', label: 'EPs' },
+  { id: 'Single', label: 'Singles' },
+  { id: 'Live Release', label: 'Live' },
+  { id: 'Instrumental', label: 'Instrumentals' },
+  { id: 'collaborations', label: 'Collaborations' },
+];
 
 export const MusicPage: React.FC = () => {
   const { releases, tracks } = usePlatform();
@@ -35,6 +56,37 @@ export const MusicPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedReleases, setExpandedReleases] = useState<Record<string, boolean>>({});
 
+  // Dynamically measure actual fixed navbar + sticky toolbar heights so year markers never clip
+  const toolbarRef = useRef<HTMLElement | null>(null);
+  const [stickyTopPx, setStickyTopPx] = useState<number>(168);
+
+  useEffect(() => {
+    const computeStickyTop = () => {
+      const headerEl = document.querySelector('header');
+      const navHeight = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 72;
+      const toolbarHeight = toolbarRef.current
+        ? Math.ceil(toolbarRef.current.getBoundingClientRect().height)
+        : 72;
+      setStickyTopPx(navHeight + toolbarHeight + 24);
+    };
+
+    computeStickyTop();
+    window.addEventListener('resize', computeStickyTop);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(computeStickyTop);
+      const headerEl = document.querySelector('header');
+      if (headerEl) observer.observe(headerEl);
+      if (toolbarRef.current) observer.observe(toolbarRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', computeStickyTop);
+      observer?.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     const paramFilter = searchParams.get('filter') as MusicFilterType | null;
     if (paramFilter) setTypeFilter(paramFilter);
@@ -42,8 +94,10 @@ export const MusicPage: React.FC = () => {
     if (relParam) {
       setExpandedReleases((prev) => ({ ...prev, [relParam]: true }));
       window.setTimeout(() => {
-        document.getElementById(`release-${relParam}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
+        document
+          .getElementById(`release-${relParam}`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
     }
   }, [searchParams]);
 
@@ -88,7 +142,10 @@ export const MusicPage: React.FC = () => {
           if (typeFilter === 'collaborations' && !track.features) {
             return false;
           }
-          if (typeFilter === 'Instrumental' && !track.trackType.toLowerCase().includes('instrumental')) {
+          if (
+            typeFilter === 'Instrumental' &&
+            !track.trackType.toLowerCase().includes('instrumental')
+          ) {
             return false;
           }
           if (
@@ -146,6 +203,9 @@ export const MusicPage: React.FC = () => {
     [filteredData]
   );
 
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || yearFilter !== 'all' || typeFilter !== 'all';
+
   const toggleRelease = (id: string) => {
     setExpandedReleases((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -160,199 +220,208 @@ export const MusicPage: React.FC = () => {
     setSearchParams(searchParams, { replace: true });
   };
 
-  return (
-    <div className="pt-16 sm:pt-18">
-      {/* Archival Header */}
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-            <div className="lg:col-span-8">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-3">
-                Official Discography · Chronological Music Archive
-              </p>
-              <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white leading-tight">
-                MFM Guitar Choir Music Archive
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl leading-relaxed">
-                A curated catalogue of albums, EPs, live releases, worship singles, and archival
-                feature tracks. Listen through verified official streaming destinations.
-              </p>
-            </div>
-            <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-x-5 gap-y-2.5 text-xs font-medium">
-              <a
-                href={OFFICIAL_LINKS.spotify}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
-              >
-                <SocialBrandIcon platform="Spotify" className="w-4 h-4 shrink-0" />
-                <span>Spotify</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={OFFICIAL_LINKS.appleMusic}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
-              >
-                <SocialBrandIcon platform="Apple Music" className="w-4 h-4 shrink-0" />
-                <span>Apple Music</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={OFFICIAL_LINKS.audiomack}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
-              >
-                <SocialBrandIcon platform="Audiomack" className="w-4 h-4 shrink-0" />
-                <span>Audiomack</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={OFFICIAL_LINKS.soundcloud}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
-              >
-                <SocialBrandIcon platform="SoundCloud" className="w-4 h-4 shrink-0" />
-                <span>SoundCloud</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={OFFICIAL_LINKS.youtube}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
-              >
-                <SocialBrandIcon platform="YouTube" className="w-4 h-4 shrink-0" />
-                <span>YouTube</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setYearFilter('all');
+    handleFilterChange('all');
+  };
 
-      {/* Discovery Controls Bar */}
-      <section className="sticky top-16 sm:top-18 z-30 bg-[#F8FAFC]/95 backdrop-blur-md border-b border-[#0A1628]/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Search input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+  return (
+    <div
+      className="pt-16 sm:pt-18"
+      style={{ '--music-year-sticky-top': `${stickyTopPx}px` } as React.CSSProperties}
+    >
+      {/* Atmospheric Music Archive Header */}
+      <PageHeroHeader
+        title="MFM Guitar Choir"
+        accentTitle="Music Archive"
+        backgroundImage="/images/MFM%20GTCH%2011.jpg"
+        backgroundAlt="MFM Guitar Choir vocalists and acoustic guitarists ministering in worship"
+        imagePosition="object-center lg:object-[72%_25%]"
+        compact
+        rightSlot={
+          <div className="flex flex-wrap lg:justify-end gap-x-5 gap-y-2.5 text-xs font-medium">
+            <a
+              href={OFFICIAL_LINKS.spotify}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <SocialBrandIcon platform="Spotify" className="w-4 h-4 shrink-0" />
+              <span>Spotify</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href={OFFICIAL_LINKS.appleMusic}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <SocialBrandIcon platform="Apple Music" className="w-4 h-4 shrink-0" />
+              <span>Apple Music</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href={OFFICIAL_LINKS.audiomack}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <SocialBrandIcon platform="Audiomack" className="w-4 h-4 shrink-0" />
+              <span>Audiomack</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href={OFFICIAL_LINKS.soundcloud}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <SocialBrandIcon platform="SoundCloud" className="w-4 h-4 shrink-0" />
+              <span>SoundCloud</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href={OFFICIAL_LINKS.youtube}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#E879F9] transition-colors"
+            >
+              <SocialBrandIcon platform="YouTube" className="w-4 h-4 shrink-0" />
+              <span>YouTube</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        }
+      />
+
+      {/* Compact Single-Line Discovery Toolbar */}
+      <section
+        ref={toolbarRef}
+        aria-label="Filter music archive"
+        className="sticky top-16 sm:top-18 z-30 bg-[#F8FAFC]/95 backdrop-blur-md border-b border-[#0A1628]/10"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-3">
+            {/* Search Field */}
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search songs, albums, or featured ministers..."
+                placeholder="Search music..."
                 aria-label="Search music archive"
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#0A1628]/15 text-sm text-[#0A1628] placeholder:text-slate-400 focus:border-[#D946EF] focus:outline-none"
+                className="w-full h-10 pl-10 pr-8 bg-white border border-[#0A1628]/15 text-sm text-[#0A1628] placeholder:text-slate-400 focus:border-[#D946EF] focus:outline-none transition-colors"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0A1628] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            {/* Category filter tabs */}
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter music by format">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'Album', label: 'Albums' },
-                  { id: 'EP', label: 'EPs' },
-                  { id: 'Single', label: 'Singles' },
-                  { id: 'Live Release', label: 'Live' },
-                  { id: 'Instrumental', label: 'Instrumentals' },
-                  { id: 'collaborations', label: 'Collaborations' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={typeFilter === tab.id}
-                  onClick={() => handleFilterChange(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    typeFilter === tab.id
-                      ? 'bg-[#0A1628] text-white'
-                      : 'bg-white text-slate-600 border border-[#0A1628]/10 hover:text-[#0A1628]'
-                  }`}
+            {/* Compact Dropdowns + Result Count */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+              {/* Year Dropdown */}
+              <div className="relative flex-1 sm:flex-initial">
+                <Calendar className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  aria-label="Filter by year"
+                  value={yearFilter}
+                  onChange={(e) => setYearFilter(e.target.value)}
+                  className="w-full sm:w-auto h-10 pl-8 pr-8 bg-white border border-[#0A1628]/15 text-xs sm:text-sm font-medium text-[#0A1628] focus:border-[#D946EF] focus:outline-none appearance-none cursor-pointer transition-colors"
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
+                  <option value="all">Year: All</option>
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      Year: {yr}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
 
-          {/* Chronological Year Rail */}
-          <div className="flex items-center justify-between gap-4 pt-2 border-t border-[#0A1628]/6 overflow-x-auto">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 whitespace-nowrap mr-1">Timeline Year:</span>
-              <button
-                type="button"
-                onClick={() => setYearFilter('all')}
-                className={`px-2.5 py-1 text-xs font-mono-tabular cursor-pointer whitespace-nowrap transition-colors ${
-                  yearFilter === 'all'
-                    ? 'text-[#D946EF] font-semibold underline underline-offset-4'
-                    : 'text-slate-600 hover:text-[#0A1628]'
-                }`}
-              >
-                All Years
-              </button>
-              {availableYears.map((yr) => (
-                <button
-                  key={yr}
-                  type="button"
-                  onClick={() => setYearFilter(yr)}
-                  className={`px-2.5 py-1 text-xs font-mono-tabular cursor-pointer whitespace-nowrap transition-colors ${
-                    yearFilter === yr
-                      ? 'text-[#D946EF] font-semibold underline underline-offset-4'
-                      : 'text-slate-600 hover:text-[#0A1628]'
-                  }`}
+              {/* Music Type Dropdown */}
+              <div className="relative flex-1 sm:flex-initial">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  aria-label="Filter by music type"
+                  value={typeFilter}
+                  onChange={(e) => handleFilterChange(e.target.value as MusicFilterType)}
+                  className="w-full sm:w-auto h-10 pl-8 pr-8 bg-white border border-[#0A1628]/15 text-xs sm:text-sm font-medium text-[#0A1628] focus:border-[#D946EF] focus:outline-none appearance-none cursor-pointer transition-colors"
                 >
-                  {yr}
+                  {MUSIC_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              {/* Reset (only when filtered) */}
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="h-10 px-3 text-xs font-semibold text-[#D946EF] hover:text-[#0A1628] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Reset
                 </button>
-              ))}
-            </div>
-            <div className="text-xs text-slate-500 font-mono-tabular whitespace-nowrap shrink-0">
-              {filteredData.length} releases · {totalMatchingTracks} tracks
+              )}
+
+              {/* Inline Archive Count */}
+              <div className="hidden lg:block pl-3 ml-0.5 border-l border-[#0A1628]/12 text-xs text-slate-500 font-mono-tabular whitespace-nowrap">
+                {filteredData.length} releases · {totalMatchingTracks} tracks
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Chronological Release & Track Ledger */}
-      <section className="bg-[#FFFFFF] py-14 lg:py-20">
+      <section className="bg-[#FFFFFF] py-12 lg:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="lg:hidden mb-6 text-xs text-slate-500 font-mono-tabular">
+            {filteredData.length} releases · {totalMatchingTracks} tracks
+          </div>
+
           {groupedByYear.length === 0 ? (
-            <div className="py-20 text-center border border-[#0A1628]/10 bg-[#F8FAFC] px-6">
+            <div className="py-18 text-center border border-[#0A1628]/10 bg-[#F8FAFC] px-6">
               <Disc3 className="w-8 h-8 text-slate-400 mx-auto mb-3" />
               <h2 className="font-display text-xl font-semibold text-[#0A1628]">
-                No matching songs or releases
+                No matching releases
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                Try clearing your search or selecting another release year or format.
+                Try another year, format, or search term.
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setYearFilter('all');
-                  handleFilterChange('all');
-                }}
+                onClick={handleResetFilters}
                 className="mt-5 px-5 py-2.5 bg-[#0A1628] text-white text-xs font-semibold cursor-pointer"
               >
-                Reset Archive Filters
+                Reset Filters
               </button>
             </div>
           ) : (
             <div className="space-y-16">
               {groupedByYear.map(([yearHeading, items]) => (
-                <div key={yearHeading} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                  {/* Sticky Year Marker */}
-                  <div className="lg:col-span-2 lg:sticky lg:top-44">
-                    <div className="font-mono-tabular text-3xl sm:text-4xl font-semibold text-[#0A1628]">
+                <div
+                  key={yearHeading}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
+                >
+                  {/* Desktop Sticky Year Marker (dynamically offset below nav + toolbar, static on mobile) */}
+                  <div className="lg:col-span-2 lg:sticky lg:top-[var(--music-year-sticky-top)] lg:pt-1">
+                    <div className="font-mono-tabular text-3xl sm:text-4xl font-semibold text-[#0A1628] leading-none">
                       {yearHeading}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">
+                    <div className="text-xs text-slate-500 mt-2">
                       {items.length} {items.length === 1 ? 'Release' : 'Releases'}
                     </div>
                   </div>
@@ -367,10 +436,14 @@ export const MusicPage: React.FC = () => {
                           relTracks.length <= 4);
 
                       return (
-                        <article
+                        <motion.article
                           id={`release-${release.id}`}
                           key={release.id}
-                          className="py-8 first:pt-6"
+                          initial={{ opacity: 0, y: 8 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true, amount: 0.1 }}
+                          transition={{ duration: 0.25 }}
+                          className="py-8 first:pt-6 scroll-mt-[var(--music-year-sticky-top)]"
                         >
                           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                             {/* Release Artwork */}
@@ -431,7 +504,10 @@ export const MusicPage: React.FC = () => {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-[#0A1628] hover:text-[#D946EF] transition-colors"
                                   >
-                                    <SocialBrandIcon platform="Spotify" className="w-4 h-4 shrink-0" />
+                                    <SocialBrandIcon
+                                      platform="Spotify"
+                                      className="w-4 h-4 shrink-0"
+                                    />
                                     <span>Spotify</span>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </a>
@@ -443,7 +519,10 @@ export const MusicPage: React.FC = () => {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-[#0A1628] hover:text-[#D946EF] transition-colors"
                                   >
-                                    <SocialBrandIcon platform="Apple Music" className="w-4 h-4 shrink-0" />
+                                    <SocialBrandIcon
+                                      platform="Apple Music"
+                                      className="w-4 h-4 shrink-0"
+                                    />
                                     <span>Apple Music</span>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </a>
@@ -455,7 +534,10 @@ export const MusicPage: React.FC = () => {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-[#0A1628] hover:text-[#D946EF] transition-colors"
                                   >
-                                    <SocialBrandIcon platform="Audiomack" className="w-4 h-4 shrink-0" />
+                                    <SocialBrandIcon
+                                      platform="Audiomack"
+                                      className="w-4 h-4 shrink-0"
+                                    />
                                     <span>Audiomack</span>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </a>
@@ -467,7 +549,10 @@ export const MusicPage: React.FC = () => {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-[#0A1628] hover:text-[#D946EF] transition-colors"
                                   >
-                                    <SocialBrandIcon platform="SoundCloud" className="w-4 h-4 shrink-0" />
+                                    <SocialBrandIcon
+                                      platform="SoundCloud"
+                                      className="w-4 h-4 shrink-0"
+                                    />
                                     <span>SoundCloud</span>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </a>
@@ -479,7 +564,10 @@ export const MusicPage: React.FC = () => {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-[#0A1628] hover:text-[#D946EF] transition-colors"
                                   >
-                                    <SocialBrandIcon platform="YouTube" className="w-4 h-4 shrink-0" />
+                                    <SocialBrandIcon
+                                      platform="YouTube"
+                                      className="w-4 h-4 shrink-0"
+                                    />
                                     <span>YouTube</span>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </a>
@@ -586,7 +674,7 @@ export const MusicPage: React.FC = () => {
                               )}
                             </div>
                           </div>
-                        </article>
+                        </motion.article>
                       );
                     })}
                   </div>

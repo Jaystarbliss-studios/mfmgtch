@@ -14,11 +14,17 @@ import {
   fetchScopedParticipantsPage,
   fetchScopedRegistrations,
   fetchStaffRoles,
+  getEffectiveRoles,
+  getStaffRoleLabel,
+  hasStaffRole,
+  isCentralOrLeadershipStaff,
+  isSuperAdminStaff,
   saveDocument,
 } from '../../lib/contentService';
 import { uploadImageViaSignedEndpoint } from '../../lib/cloudinary';
 import { usePlatform } from '../../context/PlatformContext';
 import { OperationsAndAttendanceViews } from './OperationsAndAttendanceViews';
+import { PortalTableSkeleton } from './PortalSkeleton';
 import type {
   AttendanceLog,
   EventRegistration,
@@ -60,8 +66,9 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
   section,
   staffRole,
 }) => {
-  const { events, user } = usePlatform();
+  const { events, user, staffSessionToken } = usePlatform();
   const [busy, setBusy] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -69,11 +76,23 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
+  const effectiveRoles = useMemo(() => getEffectiveRoles(staffRole), [staffRole]);
+  const isCentral = isCentralOrLeadershipStaff(staffRole);
+  const isSuperAdmin = isSuperAdminStaff(staffRole);
+  const isRegionalScopedOnly =
+    !isCentral &&
+    hasStaffRole(staffRole, 'regional_leader') &&
+    Boolean(staffRole.assignedRegion);
+  const isHostelOnly =
+    !isCentral &&
+    !hasStaffRole(staffRole, 'regional_leader') &&
+    !hasStaffRole(staffRole, 'group_leader') &&
+    !hasStaffRole(staffRole, 'registration_officer') &&
+    hasStaffRole(staffRole, 'hostel_officer');
+
   // Scoped server-side filters + cursor pagination
   const [regionFilter, setRegionFilter] = useState<string>(
-    staffRole.role === 'regional_leader' && staffRole.assignedRegion
-      ? staffRole.assignedRegion
-      : 'all'
+    isRegionalScopedOnly && staffRole.assignedRegion ? staffRole.assignedRegion : 'all'
   );
   const [eventFilter, setEventFilter] = useState<string>('all');
   const [participants, setParticipants] = useState<ParticipantProfile[]>([]);
@@ -110,9 +129,6 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
   });
   const [reviewNotesDraft, setReviewNotesDraft] = useState<Record<string, string>>({});
 
-  const isCentral =
-    staffRole.role === 'super_admin' || staffRole.role === 'central_management';
-  const isSuperAdmin = staffRole.role === 'super_admin';
   const operatorEmail = user?.email?.toLowerCase() || staffRole.email;
 
   useEffect(() => {
@@ -135,12 +151,12 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
     setBusy(true);
     try {
       const effectiveRegion =
-        staffRole.role === 'regional_leader' && staffRole.assignedRegion
+        isRegionalScopedOnly && staffRole.assignedRegion
           ? staffRole.assignedRegion
           : regionFilter;
 
-      // Hostel officers use direct single-profile lookup rather than listing all participants
-      const shouldListParticipants = staffRole.role !== 'hostel_officer';
+      // Hostel-only officers use direct single-profile lookup rather than listing all participants
+      const shouldListParticipants = !isHostelOnly;
 
       const [pageRes, regs, logs] = await Promise.all([
         shouldListParticipants
@@ -149,7 +165,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
               pageSize: 25,
             })
           : Promise.resolve({ items: [], lastDoc: null, hasMore: false }),
-        staffRole.role !== 'hostel_officer'
+        !isHostelOnly
           ? fetchScopedRegistrations(staffRole, {
               eventId: eventFilter,
               regionFilter: effectiveRegion,
@@ -174,6 +190,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
       notify('error', err instanceof Error ? err.message : 'Unable to load registration records.');
     } finally {
       setBusy(false);
+      setHasLoadedOnce(true);
     }
   };
 
@@ -198,7 +215,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
 
   useEffect(() => {
     loadData();
-  }, [section, staffRole.role, regionFilter, eventFilter]);
+  }, [section, staffRole.email, effectiveRoles.join(','), regionFilter, eventFilter]);
 
   const participantById = useMemo(() => {
     const map = new Map<string, ParticipantProfile>();
@@ -292,7 +309,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
           : 'Youth';
         const profileId = generateProfileId();
         const regionNumber =
-          staffRole.role === 'regional_leader' && staffRole.assignedRegion
+          isRegionalScopedOnly && staffRole.assignedRegion
             ? staffRole.assignedRegion
             : regionRaw || 'Region 1';
 
@@ -341,13 +358,15 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
         </div>
       )}
 
-      {/* Governance & Connectivity Header */}
-      <div className="bg-[#0A1628] text-slate-200 px-5 py-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Scope & Connectivity Strip */}
+      <div className="bg-[#0A1628] text-slate-200 px-5 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <span>
-          <strong className="text-[#E879F9]">Protected Registration Module (Staging):</strong>{' '}
-          Isolated from public collections, scoped to{' '}
-          <span className="font-mono-tabular text-white">{staffRole.role}</span>, zero raw biometric
-          template storage.
+          <strong className="text-[#E879F9]">Registration Portal</strong> ·{' '}
+          <span className="text-white">
+            {effectiveRoles.map((r) => getStaffRoleLabel(r)).join(', ')}
+          </span>
+          {staffRole.assignedRegion ? ` · ${staffRole.assignedRegion}` : ''}
+          {staffRole.assignedGroup ? ` · ${staffRole.assignedGroup}` : ''}
         </span>
         <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] shrink-0">
           {isOnline ? (
@@ -358,11 +377,17 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
           ) : (
             <>
               <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-amber-300">OFFLINE FALLBACK</span>
+              <span className="text-amber-300">OFFLINE</span>
             </>
           )}
         </span>
       </div>
+
+      {/* Initial Loading Skeleton */}
+      {!hasLoadedOnce && busy && section !== 'governance' && section !== 'staffRoles' ? (
+        <PortalTableSkeleton rows={5} />
+      ) : (
+        <>
 
       {/* Server-Side Region & Event Scope Filters */}
       {section !== 'governance' && section !== 'staffRoles' && section !== 'hostel' && (
@@ -415,7 +440,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
               try {
                 const profileId = (participantForm.profileId || generateProfileId()).toUpperCase();
                 const effectiveRegion =
-                  staffRole.role === 'regional_leader' && staffRole.assignedRegion
+                  isRegionalScopedOnly && staffRole.assignedRegion
                     ? staffRole.assignedRegion
                     : participantForm.regionNumber || 'Region 1';
 
@@ -533,7 +558,7 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
                 <label className={labelClass}>Region Number *</label>
                 <input
                   required
-                  disabled={staffRole.role === 'regional_leader' && Boolean(staffRole.assignedRegion)}
+                  disabled={isRegionalScopedOnly}
                   className={inputClass}
                   value={participantForm.regionNumber || ''}
                   onChange={(e) =>
@@ -603,7 +628,8 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
                           const res = await uploadImageViaSignedEndpoint(
                             file,
                             'mfmgtch/private-passports',
-                            'authenticated'
+                            'authenticated',
+                            staffSessionToken
                           );
                           setParticipantForm((prev) => ({
                             ...prev,
@@ -1097,6 +1123,8 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
                             <img
                               src={profile.passportPhotoUrl}
                               alt={reg.participantName || reg.participantId}
+                              loading="lazy"
+                              decoding="async"
                               className="w-14 h-14 object-cover border border-[#0A1628]/15 shrink-0"
                             />
                           ) : (
@@ -1211,6 +1239,8 @@ export const RegistrationModulePanel: React.FC<RegistrationModulePanelProps> = (
           attendanceLogs={attendanceLogs}
           staffRoles={staffRoles}
         />
+      )}
+        </>
       )}
     </div>
   );

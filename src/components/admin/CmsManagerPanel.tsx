@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Database,
   Plus,
+  Radio,
   RefreshCw,
   Trash2,
   Upload,
@@ -80,7 +81,7 @@ const VIDEO_CATEGORIES = [
 ];
 
 export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSuperAdmin }) => {
-  const { settings, refreshContent, user } = usePlatform();
+  const { settings, refreshContent, user, staffSessionToken } = usePlatform();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -94,6 +95,18 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
 
   // Settings form state
   const [settingsForm, setSettingsForm] = useState<SiteSettings>(settings);
+
+  // Live broadcast manual override + auto detection status
+  const [liveOverrideUrl, setLiveOverrideUrl] = useState(settings.liveOverrideUrl || '');
+  const [liveOverrideTitle, setLiveOverrideTitle] = useState(settings.liveOverrideTitle || '');
+  const [autoLiveCheck, setAutoLiveCheck] = useState<{
+    checking: boolean;
+    isLive: boolean;
+    title?: string;
+    videoId?: string;
+    source?: string;
+    checkedAt?: string;
+  }>({ checking: false, isLive: false });
 
   // Generic item editors
   const [leaderForm, setLeaderForm] = useState<Partial<LeadershipProfile>>({
@@ -245,7 +258,76 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
 
   useEffect(() => {
     setSettingsForm(settings);
+    setLiveOverrideUrl(settings.liveOverrideUrl || '');
+    setLiveOverrideTitle(settings.liveOverrideTitle || '');
   }, [settings]);
+
+  const checkAutoLiveStatus = async (forceRefresh = false) => {
+    setAutoLiveCheck((prev) => ({ ...prev, checking: true }));
+    try {
+      const channelId = settings.youtubeChannelId || 'UCfzWfVg-545uhAlmGNMFmQQ';
+      const url = new URL('/api/youtube-videos', window.location.origin);
+      url.searchParams.set('mode', 'live');
+      url.searchParams.set('channelId', channelId);
+      if (forceRefresh) url.searchParams.set('refresh', '1');
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const data = await res.json();
+        setAutoLiveCheck({
+          checking: false,
+          isLive: Boolean(data?.isLive),
+          title: data?.broadcast?.title,
+          videoId: data?.broadcast?.videoId,
+          source: data?.source,
+          checkedAt: data?.checkedAt,
+        });
+        return;
+      }
+    } catch {
+      // Ignore probe failure
+    }
+    setAutoLiveCheck((prev) => ({ ...prev, checking: false }));
+  };
+
+  const saveLiveOverride = async (
+    nextActive: boolean,
+    nextUrl: string,
+    nextTitle: string,
+    summary: string
+  ) => {
+    if (nextActive) {
+      const ytId = extractYouTubeVideoId(nextUrl.trim());
+      if (!ytId) {
+        showMessage('error', 'Enter a valid YouTube Live URL or 11-character video ID.');
+        return;
+      }
+      nextUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    }
+    setBusy(true);
+    try {
+      const { id: _id, ...rest } = settings;
+      await saveDocument(
+        'siteSettings',
+        'main',
+        {
+          ...rest,
+          liveOverrideActive: nextActive,
+          liveOverrideUrl: nextUrl.trim(),
+          liveOverrideTitle: nextTitle.trim(),
+          liveOverrideUpdatedAt: new Date().toISOString(),
+          liveOverrideUpdatedBy: user?.email?.toLowerCase() || 'staff',
+          updatedAt: new Date().toISOString(),
+        },
+        summary
+      );
+      await refreshContent();
+      showMessage('success', summary);
+    } catch (err) {
+      showMessage('error', err instanceof Error ? err.message : 'Unable to update live broadcast.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const showMessage = (type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
@@ -271,6 +353,7 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
           break;
         case 'videos':
           setRecords(await fetchAdminCollection<VideoItem>('videos'));
+          void checkAutoLiveStatus(false);
           break;
         case 'events':
           setRecords(await fetchAdminCollection<EventItem>('events'));
@@ -350,7 +433,12 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
     if (!file) return;
     setBusy(true);
     try {
-      const result = await uploadImageViaSignedEndpoint(file, folder, accessMode);
+      const result = await uploadImageViaSignedEndpoint(
+        file,
+        folder,
+        accessMode,
+        staffSessionToken
+      );
       const assetId = makeSafeDocId('media');
       await saveDocument(
         'mediaAssets',
@@ -1384,9 +1472,141 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
         </div>
       )}
 
-      {/* YOUTUBE VIDEOS */}
+      {/* YOUTUBE VIDEOS & LIVE BROADCASTS */}
       {section === 'videos' && (
         <div className="space-y-6">
+          {/* Live Broadcast Control (Auto Detection + Manual Override) */}
+          <div className="bg-white border border-[#0A1628]/10 p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <Radio className="w-5 h-5 text-[#D946EF] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-[#0A1628]">
+                    Live Broadcast Control
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Automatic YouTube Live detection runs on the verified channel. Use manual
+                    override below if needed.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={autoLiveCheck.checking || busy}
+                onClick={() => checkAutoLiveStatus(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#0A1628]/15 text-xs font-semibold text-[#0A1628] hover:border-[#D946EF] cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${autoLiveCheck.checking ? 'animate-spin' : ''}`}
+                />
+                <span>Check YouTube Live</span>
+              </button>
+            </div>
+
+            {/* Active Source Readout */}
+            <div className="p-4 bg-[#F8FAFC] border border-[#0A1628]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="space-y-0.5">
+                <div className="text-slate-500">Active Watch Page Status</div>
+                {autoLiveCheck.isLive ? (
+                  <div className="font-semibold text-[#0A1628] flex items-center gap-2">
+                    <span className="inline-block w-2 h-2 rounded-full bg-red-600" />
+                    <span>
+                      LIVE (Automatic YouTube Detection) — {autoLiveCheck.title || autoLiveCheck.videoId}
+                    </span>
+                  </div>
+                ) : settings.liveOverrideActive && settings.liveOverrideUrl ? (
+                  <div className="font-semibold text-[#0A1628] flex items-center gap-2">
+                    <span className="inline-block w-2 h-2 rounded-full bg-[#D946EF]" />
+                    <span>
+                      LIVE (Manual Admin Override) —{' '}
+                      {settings.liveOverrideTitle || settings.liveOverrideUrl}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="font-semibold text-slate-700">
+                    Offline — Watch page displays &ldquo;We&apos;re not live at the moment.&rdquo;
+                  </div>
+                )}
+              </div>
+              {autoLiveCheck.checkedAt && (
+                <div className="font-mono-tabular text-[11px] text-slate-500 shrink-0">
+                  Checked {autoLiveCheck.checkedAt.slice(11, 19)} UTC
+                </div>
+              )}
+            </div>
+
+            {/* Manual Override Form */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className={labelClass}>Verified YouTube Live URL or Video ID</label>
+                <input
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className={inputClass}
+                  value={liveOverrideUrl}
+                  onChange={(e) => setLiveOverrideUrl(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Live Broadcast Title</label>
+                <input
+                  placeholder="e.g., MFM Guitar Choir Annual Concert — Live"
+                  className={inputClass}
+                  value={liveOverrideTitle}
+                  onChange={(e) => setLiveOverrideTitle(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={busy || !liveOverrideUrl.trim()}
+                onClick={() =>
+                  saveLiveOverride(
+                    true,
+                    liveOverrideUrl,
+                    liveOverrideTitle,
+                    'Activated manual live broadcast override.'
+                  )
+                }
+                className="px-4 py-2 bg-[#D946EF] text-white text-xs font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] disabled:opacity-50 cursor-pointer"
+              >
+                {settings.liveOverrideActive ? 'Update Manual Live' : 'Activate Manual Live'}
+              </button>
+              {settings.liveOverrideActive && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    saveLiveOverride(
+                      false,
+                      liveOverrideUrl,
+                      liveOverrideTitle,
+                      'Deactivated manual live broadcast override.'
+                    )
+                  }
+                  className="px-4 py-2 bg-[#0A1628] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  Deactivate Live
+                </button>
+              )}
+              {(settings.liveOverrideActive || settings.liveOverrideUrl || settings.liveOverrideTitle) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setLiveOverrideUrl('');
+                    setLiveOverrideTitle('');
+                    void saveLiveOverride(false, '', '', 'Cleared ended live broadcast override.');
+                  }}
+                  className="px-4 py-2 border border-[#0A1628]/15 text-xs font-semibold text-slate-700 hover:border-red-500 hover:text-red-700 disabled:opacity-50 cursor-pointer"
+                >
+                  Clear Ended Broadcast
+                </button>
+              )}
+            </div>
+          </div>
+
           <form
             onSubmit={async (e) => {
               e.preventDefault();

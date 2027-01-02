@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { verifyStaffSessionToken } from './lib/staffAuthEngine';
 
 interface NetlifyEvent {
   httpMethod: string;
@@ -62,23 +63,26 @@ export const handler = async (event: NetlifyEvent) => {
     };
   }
 
-  const idToken = authHeader.slice(7).trim();
-  const verified = await verifyFirebaseIdToken(idToken);
-  if (!verified || !verified.emailVerified) {
-    return {
-      statusCode: 401,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: 'Invalid or unverified authentication token.' }),
-    };
-  }
+  const token = authHeader.slice(7).trim();
+  const staffSession = verifyStaffSessionToken(token);
+  if (!staffSession.valid || !staffSession.payload) {
+    const verified = await verifyFirebaseIdToken(token);
+    if (!verified || !verified.emailVerified) {
+      return {
+        statusCode: 401,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: 'Invalid or unverified authentication token.' }),
+      };
+    }
 
-  const allowedEmails = getAllowedEmails();
-  if (!allowedEmails.has(verified.email)) {
-    return {
-      statusCode: 403,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: 'Your account is not authorised for Cloudinary signed uploads.' }),
-    };
+    const allowedEmails = getAllowedEmails();
+    if (!allowedEmails.has(verified.email)) {
+      return {
+        statusCode: 403,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: 'Your account is not authorised for Cloudinary signed uploads.' }),
+      };
+    }
   }
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;

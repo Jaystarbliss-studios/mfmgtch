@@ -3,11 +3,15 @@ export type BlogStatus = 'draft' | 'scheduled' | 'published' | 'archived';
 
 export type StaffRoleType =
   | 'super_admin'
+  | 'leadership'
   | 'central_management'
   | 'regional_leader'
   | 'group_leader'
   | 'registration_officer'
   | 'hostel_officer';
+
+export type StaffActivationStatus = 'pending' | 'active' | 'revoked' | 'disabled';
+export type StaffAccessCodeStatus = 'none' | 'issued' | 'activated' | 'expired' | 'revoked';
 
 export interface SiteSettings {
   id: string;
@@ -22,6 +26,11 @@ export interface SiteSettings {
   announcementTitle?: string;
   announcementBody?: string;
   announcementUrl?: string;
+  liveOverrideActive?: boolean;
+  liveOverrideUrl?: string;
+  liveOverrideTitle?: string;
+  liveOverrideUpdatedAt?: string;
+  liveOverrideUpdatedBy?: string;
   updatedAt: string;
 }
 
@@ -242,12 +251,19 @@ export interface MediaAsset {
 
 export interface StaffRole {
   id: string;
+  accountId?: string;
   email: string;
   displayName?: string;
   role: StaffRoleType;
+  roles?: StaffRoleType[];
   assignedRegion?: string;
   assignedGroup?: string;
   active: boolean;
+  activationStatus?: StaffActivationStatus;
+  accessCodeStatus?: StaffAccessCodeStatus;
+  accessCodeExpiresAt?: string;
+  accessCodeIssuedAt?: string;
+  lastActivityAt?: string;
   updatedAt: string;
 }
 

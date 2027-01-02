@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowUpRight, Mail, MapPin } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
+import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export const ConnectPage: React.FC = () => {
@@ -18,20 +19,14 @@ export const ConnectPage: React.FC = () => {
 
   return (
     <div className="pt-16 sm:pt-18">
-      <section className="bg-[#0A1628] text-white py-18 lg:py-22 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9] mb-3">
-            Official Channels &amp; Ministry Office
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white">
-            Connect With MFM Guitar Choir
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl">
-            Follow verified ministry channels, stream our music, or contact the MFM Guitar Choir
-            office at International Headquarters.
-          </p>
-        </div>
-      </section>
+      <PageHeroHeader
+        title="Connect With"
+        accentTitle="MFM Guitar Choir"
+        subtitle="Follow verified ministry channels, stream our music, or contact the MFM Guitar Choir office at International Headquarters."
+        backgroundImage="https://i.ytimg.com/vi/VIaQtc4Ago8/maxresdefault.jpg"
+        backgroundAlt="MFM Guitar Choir stage ministration"
+        imagePosition="object-center"
+      />
 
       <section className="bg-[#FFFFFF] py-16 lg:py-22">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">

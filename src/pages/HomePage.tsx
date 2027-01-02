@@ -190,9 +190,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
             <div className="lg:col-span-6 space-y-6">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF]">
-                Our Identity
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628] leading-tight">
                 A dedicated guitar-led choral ministry serving MFM since 2006
               </h2>
@@ -265,9 +262,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-[#0A1628]/10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Discography
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
                 Selected Worship Releases
               </h2>
@@ -354,9 +348,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-5 space-y-5">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#E879F9]">
-                Watch GTCH
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white leading-tight">
                 {featuredVideo ? featuredVideo.title : 'Live Ministrations & Worship Performances'}
               </h2>
@@ -443,9 +434,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-14">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Chronology
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
                 Key Historical Milestones
               </h2>
@@ -489,9 +477,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-[#0A1628]/10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Ministry Activities
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
                 {activeEvents.length > 0 ? 'Upcoming & Ongoing Programmes' : 'Flagship GTCH Programmes'}
               </h2>
@@ -590,9 +575,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Photographic Archive
-              </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A1628]">
                 Moments From Ministration
               </h2>
@@ -657,9 +639,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-4">
-              <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[#D946EF] mb-2">
-                Stay Connected
-              </p>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0A1628]">
                 Official Streaming &amp; Social Channels
               </h2>

@@ -210,15 +210,72 @@ export async function fetchAdminCollection<T extends { id: string }>(
   }
 }
 
+export const STAFF_ROLE_CATALOG: Array<{
+  id: StaffRoleType;
+  label: string;
+  scopeSummary: string;
+}> = [
+  { id: 'super_admin', label: 'Super Administrator', scopeSummary: 'Full platform, CMS, RBAC, and account control' },
+  { id: 'leadership', label: 'MFM GTCH Leadership', scopeSummary: 'CMS, central verification, and full attendance oversight' },
+  { id: 'central_management', label: 'Central GTCH Management', scopeSummary: 'CMS, regional reviews, and central check-in' },
+  { id: 'regional_leader', label: 'Regional Leader', scopeSummary: 'Assigned region participants, registrations, and regional roll' },
+  { id: 'group_leader', label: 'GTCH Facilitator / Group Leader', scopeSummary: 'Assigned group attendance and member history' },
+  { id: 'registration_officer', label: 'Registration Officer', scopeSummary: 'Prayer City on-site arrival check-in' },
+  { id: 'hostel_officer', label: 'Hostel Access Officer', scopeSummary: 'Single-profile hostel clearance lookup' },
+];
+
+export function getStaffRoleLabel(role: StaffRoleType): string {
+  return STAFF_ROLE_CATALOG.find((item) => item.id === role)?.label || role;
+}
+
+export function getEffectiveRoles(staff?: StaffRole | null): StaffRoleType[] {
+  if (!staff) return [];
+  const merged: StaffRoleType[] = [];
+  if (Array.isArray(staff.roles)) {
+    for (const r of staff.roles) {
+      if (r && !merged.includes(r)) merged.push(r);
+    }
+  }
+  if (staff.role && !merged.includes(staff.role)) {
+    merged.unshift(staff.role);
+  }
+  return merged;
+}
+
+export function hasStaffRole(staff: StaffRole | null | undefined, role: StaffRoleType): boolean {
+  return getEffectiveRoles(staff).includes(role);
+}
+
+export function hasAnyStaffRole(
+  staff: StaffRole | null | undefined,
+  allowed: StaffRoleType[]
+): boolean {
+  const active = getEffectiveRoles(staff);
+  return allowed.some((r) => active.includes(r));
+}
+
+export function isSuperAdminStaff(staff?: StaffRole | null): boolean {
+  return hasStaffRole(staff, 'super_admin');
+}
+
+export function isCentralOrLeadershipStaff(staff?: StaffRole | null): boolean {
+  return hasAnyStaffRole(staff, ['super_admin', 'leadership', 'central_management']);
+}
+
 export async function resolveCurrentStaffRole(email: string): Promise<StaffRole | null> {
   const normalized = email.trim().toLowerCase();
   if (normalized === BOOTSTRAP_SUPER_ADMIN_EMAIL) {
     return {
       id: normalized,
+      accountId: 'GTCH-STF-ADMIN',
       email: normalized,
       displayName: auth.currentUser?.displayName || 'Super Administrator',
       role: 'super_admin',
+      roles: ['super_admin'],
       active: true,
+      activationStatus: 'active',
+      accessCodeStatus: 'none',
+      lastActivityAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
   }
@@ -227,7 +284,13 @@ export async function resolveCurrentStaffRole(email: string): Promise<StaffRole 
     if (!snap.exists()) return null;
     const data = snap.data() as Omit<StaffRole, 'id'>;
     if (!data.active) return null;
-    return { id: snap.id, ...data };
+    const roles = getEffectiveRoles({ id: snap.id, ...data });
+    return {
+      id: snap.id,
+      ...data,
+      role: roles[0] || data.role,
+      roles,
+    };
   } catch {
     return null;
   }
@@ -379,9 +442,14 @@ export async function fetchScopedParticipantsPage(
   try {
     const colRef = collection(db, 'participants');
     const constraints: QueryConstraint[] = [];
-    if (role.role === 'regional_leader' && role.assignedRegion) {
+    const central = isCentralOrLeadershipStaff(role);
+    const regOfficer = hasStaffRole(role, 'registration_officer');
+    const regional = hasStaffRole(role, 'regional_leader');
+    const group = hasStaffRole(role, 'group_leader');
+
+    if (!central && !regOfficer && regional && role.assignedRegion) {
       constraints.push(where('regionNumber', '==', role.assignedRegion));
-    } else if (role.role === 'group_leader' && role.assignedGroup) {
+    } else if (!central && !regOfficer && !regional && group && role.assignedGroup) {
       constraints.push(where('groupAssignment', '==', role.assignedGroup));
     } else if (options?.regionFilter && options.regionFilter !== 'all') {
       constraints.push(where('regionNumber', '==', options.regionFilter));
@@ -418,9 +486,14 @@ export async function fetchScopedRegistrations(
   try {
     const colRef = collection(db, 'eventRegistrations');
     const constraints: QueryConstraint[] = [];
-    if (role.role === 'regional_leader' && role.assignedRegion) {
+    const central = isCentralOrLeadershipStaff(role);
+    const regOfficer = hasStaffRole(role, 'registration_officer');
+    const regional = hasStaffRole(role, 'regional_leader');
+    const group = hasStaffRole(role, 'group_leader');
+
+    if (!central && !regOfficer && regional && role.assignedRegion) {
       constraints.push(where('regionNumber', '==', role.assignedRegion));
-    } else if (role.role === 'group_leader' && role.assignedGroup) {
+    } else if (!central && !regOfficer && !regional && group && role.assignedGroup) {
       constraints.push(where('groupAssignment', '==', role.assignedGroup));
     } else if (options?.regionFilter && options.regionFilter !== 'all') {
       constraints.push(where('regionNumber', '==', options.regionFilter));
@@ -444,9 +517,14 @@ export async function fetchScopedAttendanceLogs(
   try {
     const colRef = collection(db, 'attendanceLogs');
     const constraints: QueryConstraint[] = [];
-    if (role.role === 'regional_leader' && role.assignedRegion) {
+    const central = isCentralOrLeadershipStaff(role);
+    const regOrHostel = hasAnyStaffRole(role, ['registration_officer', 'hostel_officer']);
+    const regional = hasStaffRole(role, 'regional_leader');
+    const group = hasStaffRole(role, 'group_leader');
+
+    if (!central && !regOrHostel && regional && role.assignedRegion) {
       constraints.push(where('regionNumber', '==', role.assignedRegion));
-    } else if (role.role === 'group_leader' && role.assignedGroup) {
+    } else if (!central && !regOrHostel && !regional && group && role.assignedGroup) {
       constraints.push(where('groupAssignment', '==', role.assignedGroup));
     } else if (options?.regionFilter && options.regionFilter !== 'all') {
       constraints.push(where('regionNumber', '==', options.regionFilter));
@@ -476,9 +554,39 @@ export async function fetchMediaAssets(): Promise<MediaAsset[]> {
 }
 
 export async function fetchStaffRoles(): Promise<StaffRole[]> {
-  return fetchAdminCollection<StaffRole>('staffRoles', 50);
+  const list = await fetchAdminCollection<StaffRole>('staffRoles', 80);
+  return list.map((item) => ({
+    ...item,
+    roles: getEffectiveRoles(item),
+  }));
 }
 
-export function roleCanManageCms(role?: StaffRoleType | null): boolean {
-  return role === 'super_admin' || role === 'central_management';
+export interface HashedStaffCredentialRecord {
+  id: string;
+  accountId: string;
+  email: string;
+  codeSalt: string;
+  codeHash: string;
+  oneTimeActivation: boolean;
+  activated: boolean;
+  revoked: boolean;
+  expiresAt: string;
+  issuedAt: string;
+  issuedBy?: string;
+}
+
+export async function fetchStaffCredentials(): Promise<HashedStaffCredentialRecord[]> {
+  return fetchAdminCollection<HashedStaffCredentialRecord>('staffCredentials', 80);
+}
+
+export function roleCanManageCms(roleOrStaff?: StaffRole | StaffRoleType | null): boolean {
+  if (!roleOrStaff) return false;
+  if (typeof roleOrStaff === 'string') {
+    return (
+      roleOrStaff === 'super_admin' ||
+      roleOrStaff === 'leadership' ||
+      roleOrStaff === 'central_management'
+    );
+  }
+  return isCentralOrLeadershipStaff(roleOrStaff);
 }

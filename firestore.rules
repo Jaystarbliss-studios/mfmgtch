@@ -31,17 +31,6 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
-    function isSuperAdmin() {
-      return isVerifiedAuth() && (
-        userEmail() == 'johnrufai242@gmail.com' ||
-        (
-          exists(/databases/$(database)/documents/staffRoles/$(userEmail())) &&
-          get(/databases/$(database)/documents/staffRoles/$(userEmail())).data.active == true &&
-          get(/databases/$(database)/documents/staffRoles/$(userEmail())).data.role == 'super_admin'
-        )
-      );
-    }
-
     function hasStaffDoc() {
       return isVerifiedAuth() &&
         exists(/databases/$(database)/documents/staffRoles/$(userEmail())) &&
@@ -52,24 +41,42 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/staffRoles/$(userEmail())).data;
     }
 
+    function hasRole(r) {
+      return hasStaffDoc() && (
+        staffData().role == r ||
+        ('roles' in staffData() && staffData().roles is list && r in staffData().roles)
+      );
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedAuth() && (
+        userEmail() == 'johnrufai242@gmail.com' ||
+        hasRole('super_admin')
+      );
+    }
+
+    function isLeadership() {
+      return hasRole('leadership');
+    }
+
     function isCentralAdmin() {
-      return isSuperAdmin() || (hasStaffDoc() && staffData().role == 'central_management');
+      return isSuperAdmin() || hasRole('central_management') || isLeadership();
     }
 
     function isRegionalLeader() {
-      return hasStaffDoc() && staffData().role == 'regional_leader';
+      return hasRole('regional_leader');
     }
 
     function isGroupLeader() {
-      return hasStaffDoc() && staffData().role == 'group_leader';
+      return hasRole('group_leader');
     }
 
     function isRegistrationOfficer() {
-      return hasStaffDoc() && staffData().role == 'registration_officer';
+      return hasRole('registration_officer');
     }
 
     function isHostelOfficer() {
-      return hasStaffDoc() && staffData().role == 'hostel_officer';
+      return hasRole('hostel_officer');
     }
 
     function isAnyStaff() {
@@ -103,7 +110,9 @@ service cloud.firestore {
           'siteName', 'tagline', 'heroHeadline', 'heroSubheadline',
           'contactEmail', 'headquartersAddress', 'youtubeChannelId',
           'announcementActive', 'announcementTitle', 'announcementBody',
-          'announcementUrl', 'updatedAt'
+          'announcementUrl', 'liveOverrideActive', 'liveOverrideUrl',
+          'liveOverrideTitle', 'liveOverrideUpdatedAt', 'liveOverrideUpdatedBy',
+          'updatedAt'
         ]) &&
         isValidString(data.siteName, 120) &&
         isValidString(data.tagline, 240) &&
@@ -116,6 +125,11 @@ service cloud.firestore {
         isOptionalString(data, 'announcementTitle', 160) &&
         isOptionalString(data, 'announcementBody', 500) &&
         isOptionalString(data, 'announcementUrl', 500) &&
+        isOptionalBool(data, 'liveOverrideActive') &&
+        isOptionalString(data, 'liveOverrideUrl', 500) &&
+        isOptionalString(data, 'liveOverrideTitle', 200) &&
+        isOptionalString(data, 'liveOverrideUpdatedAt', 64) &&
+        isOptionalString(data, 'liveOverrideUpdatedBy', 160) &&
         isValidString(data.updatedAt, 64);
     }
 
@@ -376,14 +390,52 @@ service cloud.firestore {
 
     function isValidStaffRole(data) {
       return data.keys().hasAll(['email', 'role', 'active', 'updatedAt']) &&
-        data.keys().hasOnly(['email', 'displayName', 'role', 'assignedRegion', 'assignedGroup', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'accountId', 'email', 'displayName', 'role', 'roles',
+          'assignedRegion', 'assignedGroup', 'active',
+          'activationStatus', 'accessCodeStatus', 'accessCodeExpiresAt',
+          'accessCodeIssuedAt', 'lastActivityAt', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'accountId', 40) &&
         isValidString(data.email, 160) &&
         isOptionalString(data, 'displayName', 120) &&
-        data.role in ['super_admin', 'central_management', 'regional_leader', 'group_leader', 'registration_officer', 'hostel_officer'] &&
+        data.role in ['super_admin', 'leadership', 'central_management', 'regional_leader', 'group_leader', 'registration_officer', 'hostel_officer'] &&
+        (!('roles' in data) || (
+          data.roles is list &&
+          data.roles.size() >= 1 &&
+          data.roles.size() <= 7 &&
+          data.roles.hasOnly(['super_admin', 'leadership', 'central_management', 'regional_leader', 'group_leader', 'registration_officer', 'hostel_officer'])
+        )) &&
         isOptionalString(data, 'assignedRegion', 64) &&
         isOptionalString(data, 'assignedGroup', 64) &&
         data.active is bool &&
+        (!('activationStatus' in data) || data.activationStatus in ['pending', 'active', 'revoked', 'disabled']) &&
+        (!('accessCodeStatus' in data) || data.accessCodeStatus in ['none', 'issued', 'activated', 'expired', 'revoked']) &&
+        isOptionalString(data, 'accessCodeExpiresAt', 64) &&
+        isOptionalString(data, 'accessCodeIssuedAt', 64) &&
+        isOptionalString(data, 'lastActivityAt', 64) &&
         isValidString(data.updatedAt, 64);
+    }
+
+    function isValidStaffCredential(data) {
+      return data.keys().hasAll([
+        'accountId', 'email', 'codeSalt', 'codeHash', 'oneTimeActivation',
+        'activated', 'revoked', 'expiresAt', 'issuedAt'
+      ]) &&
+        data.keys().hasOnly([
+          'accountId', 'email', 'codeSalt', 'codeHash', 'oneTimeActivation',
+          'activated', 'revoked', 'expiresAt', 'issuedAt', 'issuedBy'
+        ]) &&
+        isValidString(data.accountId, 40) &&
+        isValidString(data.email, 160) &&
+        isValidString(data.codeSalt, 128) &&
+        isValidString(data.codeHash, 256) &&
+        data.oneTimeActivation is bool &&
+        data.activated is bool &&
+        data.revoked is bool &&
+        isValidString(data.expiresAt, 64) &&
+        isValidString(data.issuedAt, 64) &&
+        isOptionalString(data, 'issuedBy', 160);
     }
 
     function isValidParticipant(data) {
@@ -582,6 +634,14 @@ service cloud.firestore {
       allow get: if isVerifiedAuth() && (staffId == userEmail() || isSuperAdmin());
       allow list: if isSuperAdmin();
       allow create, update: if isSuperAdmin() && isValidStaffRole(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // Hashed-only Staff Access Code Credentials (Strictly Super Admin only; never plaintext, never public)
+    match /staffCredentials/{staffId} {
+      allow get: if isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidStaffCredential(incoming());
       allow delete: if isSuperAdmin();
     }
 

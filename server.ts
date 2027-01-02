@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import { handleStaffAuthAction, verifyStaffSessionToken } from './netlify/functions/lib/staffAuthEngine';
+import { detectChannelLiveBroadcast } from './netlify/functions/lib/youtubeLiveDetector';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,12 +35,39 @@ async function startServer() {
     });
   });
 
-  // Server-side YouTube Data API proxy (never exposes YOUTUBE_API_KEY to browser)
+  // Server-side Staff Access Code & Multi-Role Session Verification API
+  app.post('/api/staff-auth', async (req, res) => {
+    const clientIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+        : undefined) ||
+      req.ip ||
+      'unknown';
+
+    const result = await handleStaffAuthAction({
+      method: req.method,
+      body: req.body && typeof req.body === 'object' ? req.body : {},
+      authorization: req.headers.authorization,
+      clientIp,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(result.statusCode).json(result.body);
+  });
+
+  // Server-side YouTube Data API proxy & Live Broadcast detector (never exposes YOUTUBE_API_KEY to browser)
   app.get('/api/youtube-videos', async (req, res) => {
     const channelId =
       typeof req.query.channelId === 'string' && /^[a-zA-Z0-9_-]{10,40}$/.test(req.query.channelId)
         ? req.query.channelId
         : DEFAULT_YOUTUBE_CHANNEL_ID;
+
+    if (req.query.mode === 'live') {
+      const forceRefresh = req.query.refresh === '1';
+      const liveStatus = await detectChannelLiveBroadcast(channelId, { forceRefresh });
+      res.setHeader('Cache-Control', liveStatus.isLive ? 'public, max-age=60' : 'public, max-age=180');
+      return res.json(liveStatus);
+    }
+
     const pageToken =
       typeof req.query.pageToken === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(req.query.pageToken)
         ? req.query.pageToken
@@ -171,56 +200,59 @@ async function startServer() {
     }
 
     const idToken = authHeader.slice(7).trim();
-    const fs = await import('fs');
-    let webApiKey = process.env.FIREBASE_WEB_API_KEY || '';
-    if (!webApiKey) {
-      try {
-        const cfg = JSON.parse(
-          fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf8')
-        );
-        webApiKey = cfg.apiKey || '';
-      } catch {
-        webApiKey = '';
-      }
-    }
-
-    if (!webApiKey) {
-      return res.status(500).json({ error: 'Authentication verification configuration missing.' });
-    }
-
-    try {
-      const verifyRes = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webApiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
+    const staffSessionCheck = verifyStaffSessionToken(idToken);
+    if (!staffSessionCheck.valid) {
+      const fs = await import('fs');
+      let webApiKey = process.env.FIREBASE_WEB_API_KEY || '';
+      if (!webApiKey) {
+        try {
+          const cfg = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf8')
+          );
+          webApiKey = cfg.apiKey || '';
+        } catch {
+          webApiKey = '';
         }
-      );
-      if (!verifyRes.ok) {
-        return res.status(401).json({ error: 'Invalid or expired authentication token.' });
-      }
-      const verifyData = (await verifyRes.json()) as any;
-      const verifiedUser = verifyData?.users?.[0];
-      const verifiedEmail = String(verifiedUser?.email || '').toLowerCase();
-      if (!verifiedEmail || !verifiedUser?.emailVerified) {
-        return res.status(401).json({ error: 'Verified account required for media uploads.' });
       }
 
-      const allowlist = new Set(
-        (process.env.ADMIN_EMAIL_ALLOWLIST || '')
-          .split(',')
-          .map((e) => e.trim().toLowerCase())
-          .filter(Boolean)
-      );
-      allowlist.add('johnrufai242@gmail.com');
-      if (!allowlist.has(verifiedEmail)) {
-        return res.status(403).json({
-          error: 'Your account is not authorised for Cloudinary signed uploads.',
-        });
+      if (!webApiKey) {
+        return res.status(500).json({ error: 'Authentication verification configuration missing.' });
       }
-    } catch {
-      return res.status(502).json({ error: 'Unable to verify authentication token right now.' });
+
+      try {
+        const verifyRes = await fetch(
+          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webApiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken }),
+          }
+        );
+        if (!verifyRes.ok) {
+          return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+        }
+        const verifyData = (await verifyRes.json()) as any;
+        const verifiedUser = verifyData?.users?.[0];
+        const verifiedEmail = String(verifiedUser?.email || '').toLowerCase();
+        if (!verifiedEmail || !verifiedUser?.emailVerified) {
+          return res.status(401).json({ error: 'Verified account required for media uploads.' });
+        }
+
+        const allowlist = new Set(
+          (process.env.ADMIN_EMAIL_ALLOWLIST || '')
+            .split(',')
+            .map((e) => e.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        allowlist.add('johnrufai242@gmail.com');
+        if (!allowlist.has(verifiedEmail)) {
+          return res.status(403).json({
+            error: 'Your account is not authorised for Cloudinary signed uploads.',
+          });
+        }
+      } catch {
+        return res.status(502).json({ error: 'Unable to verify authentication token right now.' });
+      }
     }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   fetchParticipantByProfileId,
+  isSuperAdminStaff,
   makeSafeDocId,
   saveDocument,
 } from '../../lib/contentService';
@@ -20,13 +21,13 @@ import {
   getBiometricAdapter,
   type BiometricAdapterMode,
 } from '../../lib/biometricAdapter';
+import { StaffAccountManager } from './StaffAccountManager';
 import type {
   AttendanceLog,
   EventItem,
   EventRegistration,
   ParticipantProfile,
   StaffRole,
-  StaffRoleType,
 } from '../../types/platform';
 
 const OFFLINE_QUEUE_KEY = 'gtch_offline_checkin_queue_v1';
@@ -105,7 +106,7 @@ export const OperationsAndAttendanceViews: React.FC<OperationsAndAttendanceViews
   attendanceLogs,
   staffRoles,
 }) => {
-  const isSuperAdmin = staffRole.role === 'super_admin';
+  const isSuperAdmin = isSuperAdminStaff(staffRole);
   const activeEventId =
     selectedEventId !== 'all' ? selectedEventId : events[0]?.id || 'retreat-2026';
 
@@ -131,16 +132,6 @@ export const OperationsAndAttendanceViews: React.FC<OperationsAndAttendanceViews
   const [reportTypeFilter, setReportTypeFilter] = useState<
     'all' | AttendanceLog['checkInType']
   >('all');
-
-  // Staff role form (Super Admin only)
-  const [staffForm, setStaffForm] = useState<Partial<StaffRole>>({
-    email: '',
-    displayName: '',
-    role: 'regional_leader',
-    assignedRegion: 'Region 1',
-    assignedGroup: '',
-    active: true,
-  });
 
   const inputClass =
     'w-full px-3 py-2 bg-white border border-[#0A1628]/15 text-sm text-[#0A1628] focus:border-[#D946EF] focus:outline-none';
@@ -485,6 +476,8 @@ export const OperationsAndAttendanceViews: React.FC<OperationsAndAttendanceViews
                 <img
                   src={lookedUpCheckInProfile.passportPhotoUrl}
                   alt={lookedUpCheckInProfile.fullName}
+                  loading="lazy"
+                  decoding="async"
                   className="w-16 h-16 object-cover border border-[#0A1628]/15 shrink-0"
                 />
               ) : (
@@ -664,6 +657,8 @@ export const OperationsAndAttendanceViews: React.FC<OperationsAndAttendanceViews
                 <img
                   src={hostelLookupProfile.passportPhotoUrl}
                   alt={hostelLookupProfile.fullName}
+                  loading="lazy"
+                  decoding="async"
                   className="w-16 h-16 object-cover border border-[#0A1628]/15 shrink-0"
                 />
               ) : (
@@ -1069,146 +1064,16 @@ export const OperationsAndAttendanceViews: React.FC<OperationsAndAttendanceViews
     );
   }
 
-  // 7. STAFF ROLES (SUPER ADMIN RBAC)
+  // 7. STAFF ACCOUNTS & MULTI-ROLE ACCESS MANAGEMENT (SUPER ADMIN)
   if (section === 'staffRoles' && isSuperAdmin) {
     return (
-      <div className="space-y-6">
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const emailKey = (staffForm.email || '').trim().toLowerCase();
-            if (!emailKey) return;
-            setBusy(true);
-            try {
-              await saveDocument(
-                'staffRoles',
-                emailKey,
-                {
-                  email: emailKey,
-                  displayName: staffForm.displayName || '',
-                  role: (staffForm.role as StaffRoleType) || 'regional_leader',
-                  assignedRegion: staffForm.assignedRegion || '',
-                  assignedGroup: staffForm.assignedGroup || '',
-                  active: Boolean(staffForm.active),
-                  updatedAt: new Date().toISOString(),
-                },
-                `Updated RBAC staff role for ${emailKey} (${staffForm.role})`
-              );
-              setStaffForm({
-                email: '',
-                displayName: '',
-                role: 'regional_leader',
-                assignedRegion: 'Region 1',
-                assignedGroup: '',
-                active: true,
-              });
-              await reloadData();
-              notify('success', `Staff role saved for ${emailKey}.`);
-            } catch (err) {
-              notify('error', err instanceof Error ? err.message : 'Unable to save staff role.');
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="bg-white border border-[#0A1628]/10 p-6 space-y-4"
-        >
-          <h2 className="font-display text-2xl font-semibold text-[#0A1628]">
-            Manage Authorised Staff Roles (RBAC)
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className={labelClass}>Staff Google Email *</label>
-              <input
-                required
-                type="email"
-                className={inputClass}
-                value={staffForm.email || ''}
-                onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Full Name</label>
-              <input
-                className={inputClass}
-                value={staffForm.displayName || ''}
-                onChange={(e) => setStaffForm({ ...staffForm, displayName: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Role *</label>
-              <select
-                className={inputClass}
-                value={staffForm.role || 'regional_leader'}
-                onChange={(e) =>
-                  setStaffForm({ ...staffForm, role: e.target.value as StaffRoleType })
-                }
-              >
-                <option value="super_admin">Super Admin</option>
-                <option value="central_management">Central GTCH Management</option>
-                <option value="regional_leader">Regional Leader</option>
-                <option value="group_leader">Group Leader</option>
-                <option value="registration_officer">Registration Verification Officer</option>
-                <option value="hostel_officer">Hostel Access Officer</option>
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Assigned Region (for Regional Leaders)</label>
-              <input
-                className={inputClass}
-                value={staffForm.assignedRegion || ''}
-                onChange={(e) => setStaffForm({ ...staffForm, assignedRegion: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Assigned Group (for Group Leaders)</label>
-              <input
-                className={inputClass}
-                value={staffForm.assignedGroup || ''}
-                onChange={(e) => setStaffForm({ ...staffForm, assignedGroup: e.target.value })}
-              />
-            </div>
-            <div className="flex items-end pb-2">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0A1628]">
-                <input
-                  type="checkbox"
-                  checked={Boolean(staffForm.active)}
-                  onChange={(e) => setStaffForm({ ...staffForm, active: e.target.checked })}
-                />
-                <span>Active account</span>
-              </label>
-            </div>
-          </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="px-5 py-2.5 bg-[#D946EF] text-white text-sm font-semibold cursor-pointer"
-          >
-            Save Staff Role
-          </button>
-        </form>
-
-        <div className="bg-white border border-[#0A1628]/10 divide-y divide-[#0A1628]/10">
-          {staffRoles.map((r) => (
-            <div key={r.id} className="p-4 flex items-center justify-between gap-4 text-sm">
-              <div>
-                <div className="font-semibold text-[#0A1628]">{r.email}</div>
-                <div className="text-xs text-slate-500">
-                  {r.role} {r.assignedRegion ? `· ${r.assignedRegion}` : ''}{' '}
-                  {r.assignedGroup ? `· ${r.assignedGroup}` : ''} ·{' '}
-                  {r.active ? 'Active' : 'Disabled'}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStaffForm(r)}
-                className="text-xs font-semibold text-[#D946EF] hover:underline cursor-pointer"
-              >
-                Edit
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
+      <StaffAccountManager
+        staffRoles={staffRoles}
+        busy={busy}
+        setBusy={setBusy}
+        notify={notify}
+        reloadData={reloadData}
+      />
     );
   }
 

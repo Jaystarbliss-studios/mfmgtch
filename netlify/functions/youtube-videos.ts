@@ -1,3 +1,5 @@
+import { detectChannelLiveBroadcast } from './lib/youtubeLiveDetector';
+
 const DEFAULT_YOUTUBE_CHANNEL_ID = 'UCfzWfVg-545uhAlmGNMFmQQ';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const responseCache = new Map<string, { expiresAt: number; body: string }>();
@@ -20,6 +22,20 @@ export const handler = async (event: NetlifyEvent) => {
   const channelId = /^[a-zA-Z0-9_-]{10,40}$/.test(rawChannelId)
     ? rawChannelId
     : DEFAULT_YOUTUBE_CHANNEL_ID;
+
+  // Dedicated server-side live broadcast detection endpoint (?mode=live)
+  if (event.queryStringParameters?.mode === 'live') {
+    const forceRefresh = event.queryStringParameters?.refresh === '1';
+    const liveStatus = await detectChannelLiveBroadcast(channelId, { forceRefresh });
+    return {
+      statusCode: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': liveStatus.isLive ? 'public, max-age=60' : 'public, max-age=180',
+      },
+      body: JSON.stringify(liveStatus),
+    };
+  }
 
   const rawPageToken = event.queryStringParameters?.pageToken || '';
   const pageToken = /^[a-zA-Z0-9_-]{1,64}$/.test(rawPageToken) ? rawPageToken : '';

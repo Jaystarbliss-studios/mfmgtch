@@ -95,7 +95,7 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[var(--navy)]">
-      <Navbar />
+      {!isAdminRoute && <Navbar />}
       <main id="main-content" className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
