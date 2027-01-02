@@ -1,0 +1,21 @@
+{
+  "name": "MFM Guitar Choir",
+  "short_name": "MFM GTCH",
+  "description": "Official digital platform of the MFM Guitar Choir under Mountain of Fire and Miracles Ministries.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A1628",
+  "theme_color": "#0A1628",
+  "icons": [
+    {
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/og-logo-square.png",
+      "sizes": "600x600",
+      "type": "image/png"
+    }
+  ]
+}

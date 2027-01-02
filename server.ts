@@ -273,18 +273,48 @@ async function startServer() {
   app.get('/gallery.html', (_req, res) => res.redirect(301, '/gallery'));
   app.get('/admin.html', (_req, res) => res.redirect(301, '/admin'));
 
+  const resolveRequestOrigin = (req: express.Request): string => {
+    const envOrigin = (process.env.APP_URL || process.env.URL || '').replace(/\/+$/, '');
+    const host = req.get('x-forwarded-host') || req.get('host') || '';
+    if (host && !host.startsWith('127.0.0.1') && !host.startsWith('localhost')) {
+      const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+      return `${proto}://${host}`;
+    }
+    if (envOrigin) return envOrigin;
+    return host ? `${req.protocol || 'http'}://${host}` : `http://localhost:${PORT}`;
+  };
+
   if (process.env.NODE_ENV === 'production') {
+    const fs = await import('fs');
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      const rawHtml = fs.readFileSync(indexPath, 'utf8');
+      const origin = resolveRequestOrigin(req);
+      res.type('html').send(rawHtml.replace(/__SITE_URL__/g, origin));
     });
   } else {
+    const fs = await import('fs');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+    app.use('*', async (req, res, next) => {
+      try {
+        const rawHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
+        const origin = resolveRequestOrigin(req);
+        const transformed = await vite.transformIndexHtml(
+          req.originalUrl,
+          rawHtml.replace(/__SITE_URL__/g, origin)
+        );
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
+      } catch (e) {
+        vite.ssrFixStacktrace(e as Error);
+        next(e);
+      }
+    });
   }
 
   app.listen(PORT, HOST, () => {

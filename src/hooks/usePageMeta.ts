@@ -34,6 +34,7 @@ export function usePageMeta({ title, description, noIndex = false }: PageMetaOpt
     }
 
     const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    const previewImageUrl = `${window.location.origin}/og-logo.png`;
     let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) {
       canonical = document.createElement('link');
@@ -42,5 +43,8 @@ export function usePageMeta({ title, description, noIndex = false }: PageMetaOpt
     }
     canonical.href = canonicalUrl;
     setMeta('property', 'og:url', canonicalUrl);
+    setMeta('property', 'og:image', previewImageUrl);
+    setMeta('property', 'og:image:secure_url', previewImageUrl);
+    setMeta('name', 'twitter:image', previewImageUrl);
   }, [title, description, noIndex]);
 }

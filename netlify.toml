@@ -2,9 +2,15 @@
   command = "npm run build"
   publish = "dist"
   functions = "netlify/functions"
+  edge_functions = "netlify/edge-functions"
 
 [functions]
   node_bundler = "esbuild"
+
+# Dynamic HTTPS Open Graph & link-preview meta tag rewriter for WhatsApp, Teams, Slack, iMessage, X & Facebook
+[[edge_functions]]
+  path = "/*"
+  function = "og-meta"
 
 # Map /api/* to Netlify Functions
 [[redirects]]
@@ -45,6 +51,28 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# Public CORS & caching headers for link preview & favicon assets so messaging crawlers always load them reliably
+[[headers]]
+  for = "/og-logo.png"
+  [headers.values]
+    Content-Type = "image/png"
+    Cache-Control = "public, max-age=86400"
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/og-logo-square.png"
+  [headers.values]
+    Content-Type = "image/png"
+    Cache-Control = "public, max-age=86400"
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Content-Type = "image/x-icon"
+    Cache-Control = "public, max-age=604800"
+    Access-Control-Allow-Origin = "*"
 
 # Prevent indexing of private administration portal
 [[headers]]
