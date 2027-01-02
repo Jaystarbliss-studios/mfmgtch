@@ -60,15 +60,28 @@ export interface Milestone {
   updatedAt: string;
 }
 
+export type GlobalReachPresenceType = 'performance' | 'branch' | 'outreach' | 'training_venue';
+export type CoordinatePrecision = 'venue' | 'city' | 'country';
+export type VerificationStatus = 'verified' | 'pending_verification' | 'archived';
+
 export interface GlobalReachEntry {
   id: string;
   country: string;
+  isoCode?: string;
   city?: string;
-  presenceType: 'performance' | 'branch' | 'outreach';
+  presenceType: GlobalReachPresenceType;
   yearLabel?: string;
   summary: string;
   verificationNote?: string;
+  sourceAttribution?: string;
+  evidenceUrl?: string;
+  coordinatePrecision?: CoordinatePrecision;
+  verificationStatus?: VerificationStatus;
+  latitude?: number;
+  longitude?: number;
+  /** @deprecated Legacy schematic percentages retained only for backward compatibility */
   mapX?: number;
+  /** @deprecated Legacy schematic percentages retained only for backward compatibility */
   mapY?: number;
   status: ContentStatus;
   updatedAt: string;

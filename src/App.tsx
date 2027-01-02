@@ -24,6 +24,7 @@ import { NewsPage, NewsArticlePage } from './pages/NewsPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { TestimoniesPage } from './pages/TestimoniesPage';
 import { ConnectPage } from './pages/ConnectPage';
+import { LoginPage } from './pages/LoginPage';
 import { AdminPage } from './pages/AdminPage';
 import { usePageMeta } from './hooks/usePageMeta';
 
@@ -91,11 +92,12 @@ const NotFoundPage: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const location = useLocation();
-  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isPortalRoute =
+    location.pathname.startsWith('/admin') || location.pathname.startsWith('/login');
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[var(--navy)]">
-      {!isAdminRoute && <Navbar />}
+      {!isPortalRoute && <Navbar />}
       <main id="main-content" className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -110,6 +112,8 @@ const AppShell: React.FC = () => {
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/testimonies" element={<TestimoniesPage />} />
           <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/*" element={<LoginPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/*" element={<AdminPage />} />
 
@@ -117,12 +121,12 @@ const AppShell: React.FC = () => {
           <Route path="/index.html" element={<Navigate to="/" replace />} />
           <Route path="/blog.html" element={<Navigate to="/news" replace />} />
           <Route path="/gallery.html" element={<Navigate to="/gallery" replace />} />
-          <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin.html" element={<Navigate to="/login" replace />} />
 
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      {!isAdminRoute && <Footer />}
+      {!isPortalRoute && <Footer />}
     </div>
   );
 };

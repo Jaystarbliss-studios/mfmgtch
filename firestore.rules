@@ -170,15 +170,24 @@ service cloud.firestore {
     function isValidGlobalReach(data) {
       return data.keys().hasAll(['country', 'presenceType', 'summary', 'status', 'updatedAt']) &&
         data.keys().hasOnly([
-          'country', 'city', 'presenceType', 'yearLabel', 'summary',
-          'verificationNote', 'mapX', 'mapY', 'status', 'updatedAt'
+          'country', 'isoCode', 'city', 'presenceType', 'yearLabel', 'summary',
+          'verificationNote', 'sourceAttribution', 'evidenceUrl',
+          'coordinatePrecision', 'verificationStatus',
+          'latitude', 'longitude', 'mapX', 'mapY', 'status', 'updatedAt'
         ]) &&
         isValidString(data.country, 100) &&
-        isOptionalString(data, 'city', 100) &&
-        data.presenceType in ['performance', 'branch', 'outreach'] &&
-        isOptionalString(data, 'yearLabel', 40) &&
+        isOptionalString(data, 'isoCode', 3) &&
+        isOptionalString(data, 'city', 140) &&
+        data.presenceType in ['performance', 'branch', 'outreach', 'training_venue'] &&
+        isOptionalString(data, 'yearLabel', 140) &&
         isValidString(data.summary, 1000) &&
-        isOptionalString(data, 'verificationNote', 300) &&
+        isOptionalString(data, 'verificationNote', 400) &&
+        isOptionalString(data, 'sourceAttribution', 240) &&
+        isOptionalString(data, 'evidenceUrl', 500) &&
+        (!('coordinatePrecision' in data) || data.coordinatePrecision in ['venue', 'city', 'country']) &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['verified', 'pending_verification', 'archived']) &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
         isOptionalNumber(data, 'mapX') &&
         isOptionalNumber(data, 'mapY') &&
         isValidContentStatus(data.status) &&

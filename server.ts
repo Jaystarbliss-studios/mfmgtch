@@ -303,7 +303,7 @@ async function startServer() {
   // Legacy redirects from old static HTML paths to clean SPA routes
   app.get('/blog.html', (_req, res) => res.redirect(301, '/news'));
   app.get('/gallery.html', (_req, res) => res.redirect(301, '/gallery'));
-  app.get('/admin.html', (_req, res) => res.redirect(301, '/admin'));
+  app.get('/admin.html', (_req, res) => res.redirect(301, '/login'));
 
   const resolveRequestOrigin = (req: express.Request): string => {
     const envOrigin = (process.env.APP_URL || process.env.URL || '').replace(/\/+$/, '');

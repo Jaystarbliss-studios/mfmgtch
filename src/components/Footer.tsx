@@ -161,7 +161,7 @@ export const Footer: React.FC = () => {
             <Link to="/programmes#guidelines" className="hover:text-white transition-colors">
               Ministry Guidelines
             </Link>
-            <Link to="/admin" className="hover:text-white transition-colors">
+            <Link to="/login" className="hover:text-white transition-colors">
               Staff &amp; Admin Portal
             </Link>
           </div>

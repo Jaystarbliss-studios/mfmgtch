@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Calendar, Check } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { resolveEventState } from '../lib/contentService';
+import { buildLoginUrl } from '../lib/authRedirect';
 import { PageHeroHeader } from '../components/PageHeroHeader';
 import { usePageMeta } from '../hooks/usePageMeta';
 import {
@@ -81,7 +82,7 @@ export const RegisterPage: React.FC = () => {
             className="flex flex-wrap lg:justify-end items-center gap-3"
           >
             <Link
-              to="/admin?domain=reg&section=registrations"
+              to={buildLoginUrl('/admin?domain=reg&section=registrations')}
               className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#D946EF] text-white text-sm font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors"
             >
               <span>Sign in to Register</span>
@@ -116,7 +117,7 @@ export const RegisterPage: React.FC = () => {
                     </span>
                   </div>
                   <Link
-                    to="/admin?domain=reg&section=registrations"
+                    to={buildLoginUrl('/admin?domain=reg&section=registrations')}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#D946EF] text-white text-xs font-semibold hover:bg-[#E879F9] hover:text-[#0A1628] transition-colors self-start sm:self-auto shrink-0"
                   >
                     <span>Sign in to Register</span>

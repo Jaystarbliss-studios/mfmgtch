@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ChevronDown, LogOut, Shield } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
@@ -10,12 +10,12 @@ import {
   isSuperAdminStaff,
   roleCanManageCms,
 } from '../lib/contentService';
+import { buildLoginUrl } from '../lib/authRedirect';
 import { CmsManagerPanel, type CmsSection } from '../components/admin/CmsManagerPanel';
 import {
   RegistrationModulePanel,
   type RegistrationSection,
 } from '../components/admin/RegistrationModulePanel';
-import { StaffLoginView } from '../components/admin/StaffLoginView';
 import { PortalFullSkeleton } from '../components/admin/PortalSkeleton';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { StaffRoleType } from '../types/platform';
@@ -301,6 +301,8 @@ export const AdminPage: React.FC = () => {
     noIndex: true,
   });
 
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const canUseCms = roleCanManageCms(staffRole);
   const superAdmin = isSuperAdminStaff(staffRole);
@@ -401,10 +403,16 @@ export const AdminPage: React.FC = () => {
     return <PortalFullSkeleton />;
   }
 
-  // Auth Gate — Full-Viewport GTCH Staff Portal Login
+  // Protected route guard: redirect unauthenticated or unauthorised users to /login with destination preserved
   if (!staffRole || !activeItem) {
-    return <StaffLoginView />;
+    const requestedTarget = `${location.pathname}${location.search}`;
+    return <Navigate to={buildLoginUrl(requestedTarget)} replace />;
   }
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const identityLabel = user?.email || staffRole.email;
   const activeWorkspaceLabel =
@@ -457,7 +465,7 @@ export const AdminPage: React.FC = () => {
             </Link>
             <button
               type="button"
-              onClick={logout}
+              onClick={handleLogout}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/20 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />

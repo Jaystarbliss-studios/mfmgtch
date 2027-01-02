@@ -316,7 +316,7 @@ export const Navbar: React.FC = () => {
                   Connect With Us
                 </Link>
                 <Link
-                  to="/admin"
+                  to="/login"
                   className="w-full text-center py-2.5 border border-white/15 text-slate-300 text-sm"
                 >
                   Staff &amp; Admin Portal

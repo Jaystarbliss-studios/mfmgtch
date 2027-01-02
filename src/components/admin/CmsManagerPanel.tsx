@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Database,
+  Pencil,
   Plus,
   Radio,
   RefreshCw,
@@ -19,6 +21,13 @@ import {
   seedVerifiedArchiveToFirestore,
 } from '../../lib/contentService';
 import { uploadImageViaSignedEndpoint } from '../../lib/cloudinary';
+import {
+  formatCoordinates,
+  hasValidCoordinates,
+  isValidLatitude,
+  isValidLongitude,
+  sanitizeEvidenceUrl,
+} from '../../lib/geoUtils';
 import { usePlatform } from '../../context/PlatformContext';
 import type {
   AuditLog,
@@ -26,9 +35,11 @@ import type {
   BlogPost,
   BlogStatus,
   ContentStatus,
+  CoordinatePrecision,
   EventItem,
   GalleryItem,
   GlobalReachEntry,
+  GlobalReachPresenceType,
   Guideline,
   LeadershipProfile,
   MediaAsset,
@@ -40,6 +51,7 @@ import type {
   SiteSettings,
   SocialLink,
   Testimony,
+  VerificationStatus,
   VideoItem,
 } from '../../types/platform';
 
@@ -132,15 +144,20 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
 
   const [reachForm, setReachForm] = useState<Partial<GlobalReachEntry>>({
     country: '',
+    isoCode: '',
     city: '',
     presenceType: 'performance',
     yearLabel: '',
     summary: '',
     verificationNote: '',
-    mapX: 50,
-    mapY: 50,
+    sourceAttribution: '',
+    evidenceUrl: '',
+    coordinatePrecision: 'country',
+    verificationStatus: 'verified',
     status: 'published',
   });
+  const [reachLatInput, setReachLatInput] = useState('');
+  const [reachLngInput, setReachLngInput] = useState('');
 
   const [releaseForm, setReleaseForm] = useState<Partial<MusicRelease>>({
     title: '',
@@ -1040,154 +1057,516 @@ export const CmsManagerPanel: React.FC<CmsManagerPanelProps> = ({ section, isSup
       )}
 
       {/* GLOBAL REACH */}
-      {section === 'globalReach' && (
-        <div className="space-y-6">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              try {
-                const id = reachForm.id || makeSafeDocId('reach');
-                await saveDocument(
-                  'globalReach',
-                  id,
-                  {
-                    country: reachForm.country,
-                    city: reachForm.city || '',
-                    presenceType: reachForm.presenceType || 'performance',
-                    yearLabel: reachForm.yearLabel || '',
-                    summary: reachForm.summary,
-                    verificationNote: reachForm.verificationNote || '',
-                    mapX: Number(reachForm.mapX) || 50,
-                    mapY: Number(reachForm.mapY) || 50,
-                    status: (reachForm.status as ContentStatus) || 'published',
-                    updatedAt: new Date().toISOString(),
-                  },
-                  `Saved global reach record: ${reachForm.country} (${reachForm.presenceType})`
-                );
-                setReachForm({
-                  country: '',
-                  city: '',
-                  presenceType: 'performance',
-                  yearLabel: '',
-                  summary: '',
-                  verificationNote: '',
-                  mapX: 50,
-                  mapY: 50,
-                  status: 'published',
-                });
-                await loadSectionData();
-                await refreshContent();
-                showMessage('success', 'Global reach entry saved.');
-              } catch (err) {
-                showMessage('error', err instanceof Error ? err.message : 'Save failed.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="bg-white border border-[#0A1628]/10 p-6 space-y-4"
-          >
-            <h2 className="font-display text-2xl font-semibold text-[#0A1628]">
-              Verified International Presence
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className={labelClass}>Country *</label>
-                <input
-                  required
-                  className={inputClass}
-                  value={reachForm.country || ''}
-                  onChange={(e) => setReachForm({ ...reachForm, country: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>City / Region</label>
-                <input
-                  className={inputClass}
-                  value={reachForm.city || ''}
-                  onChange={(e) => setReachForm({ ...reachForm, city: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Classification *</label>
-                <select
-                  className={inputClass}
-                  value={reachForm.presenceType || 'performance'}
-                  onChange={(e) =>
-                    setReachForm({
-                      ...reachForm,
-                      presenceType: e.target.value as GlobalReachEntry['presenceType'],
-                    })
-                  }
-                >
-                  <option value="performance">Verified Performance Destination</option>
-                  <option value="branch">Verified GTCH Regional Branch</option>
-                  <option value="outreach">International Outreach / Partnership</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Map X (0–100)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  className={inputClass}
-                  value={reachForm.mapX ?? 50}
-                  onChange={(e) => setReachForm({ ...reachForm, mapX: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Map Y (0–100)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  className={inputClass}
-                  value={reachForm.mapY ?? 50}
-                  onChange={(e) => setReachForm({ ...reachForm, mapY: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Verification Note</label>
-                <input
-                  className={inputClass}
-                  value={reachForm.verificationNote || ''}
-                  onChange={(e) => setReachForm({ ...reachForm, verificationNote: e.target.value })}
-                />
-              </div>
-              <div className="md:col-span-3">
-                <label className={labelClass}>Summary *</label>
-                <textarea
-                  required
-                  rows={2}
-                  className={inputClass}
-                  value={reachForm.summary || ''}
-                  onChange={(e) => setReachForm({ ...reachForm, summary: e.target.value })}
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-5 py-2.5 bg-[#D946EF] text-white text-sm font-semibold cursor-pointer"
-            >
-              Save Location
-            </button>
-          </form>
+      {section === 'globalReach' && (() => {
+        const verifiedList = (records as GlobalReachEntry[]).filter(
+          (item) => item.verificationStatus !== 'pending_verification'
+        );
+        const pendingList = (records as GlobalReachEntry[]).filter(
+          (item) => item.verificationStatus === 'pending_verification'
+        );
 
-          <div className="bg-white border border-[#0A1628]/10 divide-y divide-[#0A1628]/10">
-            {records.map((item: GlobalReachEntry) => (
-              <div key={item.id} className="p-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="font-semibold text-sm text-[#0A1628]">{item.country}</div>
-                  <div className="text-xs text-slate-500 capitalize">
-                    {item.presenceType} {item.city ? `· ${item.city}` : ''}
-                  </div>
+        const resetReachForm = () => {
+          setReachForm({
+            country: '',
+            isoCode: '',
+            city: '',
+            presenceType: 'performance',
+            yearLabel: '',
+            summary: '',
+            verificationNote: '',
+            sourceAttribution: '',
+            evidenceUrl: '',
+            coordinatePrecision: 'country',
+            verificationStatus: 'verified',
+            status: 'published',
+          });
+          setReachLatInput('');
+          setReachLngInput('');
+        };
+
+        const populateReachForEdit = (item: GlobalReachEntry) => {
+          setReachForm({
+            id: item.id,
+            country: item.country,
+            isoCode: item.isoCode || '',
+            city: item.city || '',
+            presenceType: item.presenceType,
+            yearLabel: item.yearLabel || '',
+            summary: item.summary,
+            verificationNote: item.verificationNote || '',
+            sourceAttribution: item.sourceAttribution || '',
+            evidenceUrl: item.evidenceUrl || '',
+            coordinatePrecision: item.coordinatePrecision || (item.city ? 'city' : 'country'),
+            verificationStatus: item.verificationStatus || 'verified',
+            status: item.status,
+          });
+          setReachLatInput(
+            typeof item.latitude === 'number' && Number.isFinite(item.latitude)
+              ? String(item.latitude)
+              : ''
+          );
+          setReachLngInput(
+            typeof item.longitude === 'number' && Number.isFinite(item.longitude)
+              ? String(item.longitude)
+              : ''
+          );
+          setFeedback(null);
+        };
+
+        const renderReachRow = (item: GlobalReachEntry) => {
+          const mapped = hasValidCoordinates(item);
+          const hasLegacyOnly =
+            !mapped && (typeof item.mapX === 'number' || typeof item.mapY === 'number');
+          const missingVerification =
+            !(item.verificationNote || '').trim() && !(item.sourceAttribution || '').trim();
+          const isPending = item.verificationStatus === 'pending_verification';
+
+          return (
+            <div
+              key={item.id}
+              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="font-semibold text-sm text-[#0A1628]">{item.country}</span>
+                  {item.isoCode && (
+                    <span className="text-[11px] font-mono text-slate-400">{item.isoCode}</span>
+                  )}
+                  {item.city && <span className="text-xs text-slate-600">{item.city}</span>}
+                  <span className="text-[11px] font-mono uppercase tracking-wide text-slate-400">
+                    {item.status}
+                  </span>
+                  {isPending && (
+                    <span className="text-[11px] font-semibold text-amber-700">
+                      Pending Verification
+                    </span>
+                  )}
                 </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    {item.presenceType === 'branch'
+                      ? 'Regional Branch / HQ'
+                      : item.presenceType === 'performance'
+                        ? 'Ministration & Performance Destination'
+                        : item.presenceType === 'training_venue'
+                          ? 'Training / Retreat Venue'
+                          : 'Outreach / Partnership'}
+                  </span>
+                  {item.coordinatePrecision && (
+                    <span className="text-slate-400 capitalize">
+                      {item.coordinatePrecision}-level
+                    </span>
+                  )}
+                  {mapped ? (
+                    <span className="font-mono text-[11px] text-slate-600">
+                      {formatCoordinates(item.latitude, item.longitude)}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {hasLegacyOnly
+                          ? 'Legacy mapX/mapY only — add latitude & longitude'
+                          : isPending
+                            ? 'Held unmapped until activity is verified'
+                            : 'Missing coordinates — unmapped on public map'}
+                      </span>
+                    </span>
+                  )}
+                </div>
+                {missingVerification && (
+                  <div className="inline-flex items-center gap-1 text-[11px] text-amber-700">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>Add a verification note or source attribution for archival audit.</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => populateReachForEdit(item)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#0A1628]/15 text-xs font-semibold text-[#0A1628] hover:bg-slate-50 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
                 {renderDeleteButton('globalReach', item.id, item.country)}
               </div>
-            ))}
+            </div>
+          );
+        };
+
+        return (
+          <div className="space-y-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setFeedback(null);
+
+                const country = (reachForm.country || '').trim();
+                const summary = (reachForm.summary || '').trim();
+                if (!country || !summary) {
+                  showMessage('error', 'Country and summary are required.');
+                  return;
+                }
+
+                const verificationStatus: VerificationStatus =
+                  reachForm.verificationStatus || 'verified';
+                const status: ContentStatus = (reachForm.status as ContentStatus) || 'published';
+                if (verificationStatus === 'pending_verification' && status === 'published') {
+                  showMessage(
+                    'error',
+                    'Pending Verification records must remain Draft or Archived until confirmed.'
+                  );
+                  return;
+                }
+
+                const isoCode = (reachForm.isoCode || '').trim().toUpperCase();
+                if (isoCode && !/^[A-Z]{2,3}$/.test(isoCode)) {
+                  showMessage('error', 'ISO Country Code must be 2 or 3 letters (e.g. NG, ZA, BJ).');
+                  return;
+                }
+
+                const latText = reachLatInput.trim();
+                const lngText = reachLngInput.trim();
+                const hasEitherCoord = latText !== '' || lngText !== '';
+                let parsedLat: number | undefined;
+                let parsedLng: number | undefined;
+
+                if (hasEitherCoord) {
+                  if (latText === '' || lngText === '') {
+                    showMessage(
+                      'error',
+                      'Enter both latitude and longitude, or leave both blank to save as unmapped.'
+                    );
+                    return;
+                  }
+                  const latNum = Number(latText);
+                  const lngNum = Number(lngText);
+                  if (!isValidLatitude(latNum)) {
+                    showMessage('error', 'Latitude must be a valid number between -90 and 90.');
+                    return;
+                  }
+                  if (!isValidLongitude(lngNum)) {
+                    showMessage('error', 'Longitude must be a valid number between -180 and 180.');
+                    return;
+                  }
+                  parsedLat = latNum;
+                  parsedLng = lngNum;
+                }
+
+                const rawEvidenceUrl = (reachForm.evidenceUrl || '').trim();
+                const safeEvidenceUrl = sanitizeEvidenceUrl(rawEvidenceUrl);
+                if (rawEvidenceUrl && !safeEvidenceUrl) {
+                  showMessage('error', 'Evidence URL must be a valid http:// or https:// web link.');
+                  return;
+                }
+
+                setBusy(true);
+                try {
+                  const id = reachForm.id || makeSafeDocId('reach');
+                  const payload: Record<string, unknown> = {
+                    country,
+                    isoCode,
+                    city: (reachForm.city || '').trim(),
+                    presenceType: reachForm.presenceType || 'performance',
+                    yearLabel: (reachForm.yearLabel || '').trim(),
+                    summary,
+                    verificationNote: (reachForm.verificationNote || '').trim(),
+                    sourceAttribution: (reachForm.sourceAttribution || '').trim(),
+                    evidenceUrl: safeEvidenceUrl,
+                    coordinatePrecision:
+                      (reachForm.coordinatePrecision as CoordinatePrecision) || 'country',
+                    verificationStatus,
+                    status,
+                    updatedAt: new Date().toISOString(),
+                  };
+
+                  if (parsedLat !== undefined && parsedLng !== undefined) {
+                    payload.latitude = parsedLat;
+                    payload.longitude = parsedLng;
+                  }
+
+                  await saveDocument(
+                    'globalReach',
+                    id,
+                    payload,
+                    `${reachForm.id ? 'Updated' : 'Saved'} global reach record: ${country} (${reachForm.presenceType || 'performance'})`
+                  );
+
+                  resetReachForm();
+                  await loadSectionData();
+                  await refreshContent();
+                  showMessage(
+                    'success',
+                    reachForm.id ? 'Global reach entry updated.' : 'Global reach entry saved.'
+                  );
+                } catch (err) {
+                  showMessage('error', err instanceof Error ? err.message : 'Save failed.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="bg-white border border-[#0A1628]/10 p-6 space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-[#0A1628]">
+                    {reachForm.id
+                      ? `Edit Location: ${reachForm.country || reachForm.id}`
+                      : 'Verified Ministry Footprint Locations'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Record verified venue, city-level, or country-level locations with source evidence. Keep unconfirmed transit/outreach references in Pending Verification (Draft).
+                  </p>
+                </div>
+                {reachForm.id && (
+                  <button
+                    type="button"
+                    onClick={resetReachForm}
+                    className="px-3 py-1.5 border border-[#0A1628]/15 text-xs font-semibold text-[#0A1628] hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className={labelClass}>Country *</label>
+                  <input
+                    required
+                    maxLength={100}
+                    placeholder="e.g. Nigeria, Benin Republic, South Africa"
+                    className={inputClass}
+                    value={reachForm.country || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, country: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>ISO Code (2-letter)</label>
+                  <input
+                    maxLength={3}
+                    placeholder="e.g. NG, BJ, ZA, TT"
+                    className={inputClass}
+                    value={reachForm.isoCode || ''}
+                    onChange={(e) =>
+                      setReachForm({ ...reachForm, isoCode: e.target.value.toUpperCase() })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>City / Facility (Leave blank if country-level)</label>
+                  <input
+                    maxLength={140}
+                    placeholder="e.g. Cotonou or Lagos (International HQ)"
+                    className={inputClass}
+                    value={reachForm.city || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, city: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Classification *</label>
+                  <select
+                    className={inputClass}
+                    value={reachForm.presenceType || 'performance'}
+                    onChange={(e) =>
+                      setReachForm({
+                        ...reachForm,
+                        presenceType: e.target.value as GlobalReachPresenceType,
+                      })
+                    }
+                  >
+                    <option value="branch">Verified GTCH Regional Branch / HQ</option>
+                    <option value="performance">Ministrations & Performance Destination</option>
+                    <option value="outreach">International Outreach / Partnership</option>
+                    <option value="training_venue">Training / Retreat Venue</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Coordinate Precision</label>
+                  <select
+                    className={inputClass}
+                    value={reachForm.coordinatePrecision || 'country'}
+                    onChange={(e) =>
+                      setReachForm({
+                        ...reachForm,
+                        coordinatePrecision: e.target.value as CoordinatePrecision,
+                      })
+                    }
+                  >
+                    <option value="venue">Verified Venue Coordinates</option>
+                    <option value="city">City-Level Coordinates</option>
+                    <option value="country">Country-Level Representative Point</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Verification Status</label>
+                  <select
+                    className={inputClass}
+                    value={reachForm.verificationStatus || 'verified'}
+                    onChange={(e) => {
+                      const nextVer = e.target.value as VerificationStatus;
+                      setReachForm({
+                        ...reachForm,
+                        verificationStatus: nextVer,
+                        status: nextVer === 'pending_verification' ? 'draft' : reachForm.status,
+                      });
+                    }}
+                  >
+                    <option value="verified">Verified</option>
+                    <option value="pending_verification">Pending Verification (Internal)</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Latitude (-90 to 90)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min={-90}
+                    max={90}
+                    placeholder="e.g. 6.5244"
+                    className={inputClass}
+                    value={reachLatInput}
+                    onChange={(e) => setReachLatInput(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Longitude (-180 to 180)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min={-180}
+                    max={180}
+                    placeholder="e.g. 3.3792"
+                    className={inputClass}
+                    value={reachLngInput}
+                    onChange={(e) => setReachLngInput(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Publication Status *</label>
+                  <select
+                    className={inputClass}
+                    value={reachForm.status || 'published'}
+                    onChange={(e) =>
+                      setReachForm({
+                        ...reachForm,
+                        status: e.target.value as ContentStatus,
+                      })
+                    }
+                  >
+                    <option value="published">Published (Visible publicly)</option>
+                    <option value="draft">Draft (Internal only)</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <label className={labelClass}>Activity Period / Date Note</label>
+                  <input
+                    maxLength={140}
+                    placeholder="e.g. 2006 – Present or Historical ministry activity — exact year and venue not specified"
+                    className={inputClass}
+                    value={reachForm.yearLabel || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, yearLabel: e.target.value })}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className={labelClass}>Verification Note</label>
+                  <input
+                    maxLength={400}
+                    placeholder="How this location was confirmed or whether it is country-level"
+                    className={inputClass}
+                    value={reachForm.verificationNote || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, verificationNote: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Source Attribution</label>
+                  <input
+                    maxLength={240}
+                    placeholder="e.g. New Telegraph / The Guardian (May 2026)"
+                    className={inputClass}
+                    value={reachForm.sourceAttribution || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, sourceAttribution: e.target.value })}
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className={labelClass}>Evidence URL (Optional)</label>
+                  <input
+                    type="url"
+                    maxLength={500}
+                    placeholder="https://..."
+                    className={inputClass}
+                    value={reachForm.evidenceUrl || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, evidenceUrl: e.target.value })}
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className={labelClass}>Summary *</label>
+                  <textarea
+                    required
+                    maxLength={1000}
+                    rows={2}
+                    className={inputClass}
+                    value={reachForm.summary || ''}
+                    onChange={(e) => setReachForm({ ...reachForm, summary: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-5 py-2.5 bg-[#D946EF] text-white text-sm font-semibold hover:bg-[#C026D3] transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {reachForm.id ? 'Update Location' : 'Save Location'}
+                </button>
+                <span className="text-xs text-slate-500">
+                  Lagos HQ reference: 6.5244, 3.3792 (Onike, Yaba — separate from Prayer City, Magboro)
+                </span>
+              </div>
+            </form>
+
+            {/* Verified / Active Records */}
+            <div className="bg-white border border-[#0A1628]/10 divide-y divide-[#0A1628]/10">
+              <div className="px-4 py-3 bg-slate-50 flex items-center justify-between text-xs font-semibold text-[#0A1628]">
+                <span>Verified & Active Locations ({verifiedList.length})</span>
+                <span className="text-slate-500 font-normal">
+                  Published entries appear on the public world map
+                </span>
+              </div>
+              {verifiedList.length === 0 ? (
+                <div className="p-6 text-sm text-slate-500">
+                  No verified global reach records stored in Firestore yet. Use &ldquo;Seed Verified Archive&rdquo; or add a record above.
+                </div>
+              ) : (
+                verifiedList.map(renderReachRow)
+              )}
+            </div>
+
+            {/* Internal Pending Verification Queue */}
+            <div className="bg-white border border-[#0A1628]/10 divide-y divide-[#0A1628]/10">
+              <div className="px-4 py-3 bg-amber-50/70 flex items-center justify-between text-xs font-semibold text-amber-900">
+                <span>Pending Verification Queue ({pendingList.length})</span>
+                <span className="text-amber-800 font-normal">
+                  Internal review only — excluded from the public verified map
+                </span>
+              </div>
+              {pendingList.length === 0 ? (
+                <div className="p-5 text-xs text-slate-500">
+                  No pending verification references currently queued.
+                </div>
+              ) : (
+                pendingList.map(renderReachRow)
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MUSIC DISCOGRAPHY */}
       {section === 'music' && (

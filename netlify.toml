@@ -35,7 +35,7 @@
 
 [[redirects]]
   from = "/admin.html"
-  to = "/admin"
+  to = "/login"
   status = 301
   force = true
 
@@ -87,7 +87,17 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# Prevent indexing of private administration portal
+# Prevent indexing of private administration and login routes
+[[headers]]
+  for = "/login"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/login/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [[headers]]
   for = "/admin"
   [headers.values]

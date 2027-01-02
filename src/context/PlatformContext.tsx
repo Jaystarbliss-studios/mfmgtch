@@ -127,6 +127,11 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setStaffRole(resolved);
         if (resolved) {
           setAuthMethod('google');
+        } else {
+          setAuthMethod(null);
+          setAuthError(
+            `Signed in as ${nextUser.email}, but this account is not currently authorised for the GTCH Staff Portal.`
+          );
         }
       } else {
         // Preserve an active server-verified access-code session if present

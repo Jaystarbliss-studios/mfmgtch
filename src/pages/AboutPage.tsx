@@ -278,9 +278,11 @@ export const AboutPage: React.FC = () => {
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
                 Verified Ministry Footprint
               </h2>
-              <p className="text-sm text-slate-300 mt-2 max-w-2xl">
-                Separating verified regional branches, international performance destinations, and
-                outreach partnerships so every published location reflects confirmed ministry records.
+              <p className="text-sm text-slate-300 mt-2 max-w-2xl leading-relaxed">
+                From its founding home in Lagos, MFM Guitar Choir has taken its ministry across
+                Africa, the Caribbean and South America. Explore documented international
+                ministrations, regional presence and ministry connections, with each location
+                supported by published records.
               </p>
             </div>
             <Link
